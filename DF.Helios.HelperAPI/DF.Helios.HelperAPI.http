@@ -1,0 +1,6 @@
+@DF.Helios.HelperAPI_HostAddress = http://localhost:5070
+
+GET {{DF.Helios.HelperAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -1,0 +1,49 @@
+# Ignore Mac system files
+.DS_Store
+
+# Ignore build output directories
+bin/
+obj/
+
+# Ignore user-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Ignore Visual Studio Code settings
+.vscode/
+
+# Ignore NuGet packages
+*.nupkg
+packages/
+*.snupkg
+
+# Ignore logs and test results
+*.log
+TestResults/
+
+# Ignore publish output
+publish/
+out/
+
+# Ignore generated files
+*.Generated.cs
+
+# Ignore secrets and configuration
+secrets.json
+
+# Ignore Rider IDE files
+.idea/
+
+# Ignore ReSharper files
+*.DotSettings.user
+
+# Ignore coverage reports
+coverage/
+*.coverage
+*.coveragexml
+
+# Ignore EF Core migration files
+Migrations/
+

@@ -1,0 +1,318 @@
+using Microsoft.AspNetCore.Mvc;
+using DF.Helios.HelperAPI.DTO;
+using DF.Helios.HelperAPI.Services;
+using DF.Helios.HelperAPI.Settings;
+using Microsoft.Extensions.Options;
+using DF.Helios.HelperAPI.Helios.DTO;
+using System.Threading.Tasks;
+using DF.Helios.HelperAPI.BL;
+using System.Text.Json;
+using Microsoft.OpenApi.Models;
+
+namespace DF.Helios.HelperAPI.Controllers
+{
+    /// <summary>
+    /// Controller for handling customer-related operations in Helios.
+    /// </summary>
+    [ApiController]
+    [Route("api/[controller]")]
+    public class HeliosEshopController : ControllerBase
+    {
+        private readonly ILogger<HeliosEshopController> _logger;
+        private readonly HeliosRestApiClientService _heliosService;
+        private readonly HeliosApiSettings _settings;
+
+        public HeliosEshopController(
+                ILogger<HeliosEshopController> logger,
+                HeliosRestApiClientService heliosService,
+                IOptions<HeliosApiSettings> settings)
+        {
+            _logger = logger;
+            _heliosService = heliosService;
+            _settings = settings.Value;
+        }
+
+        /// <summary>
+        /// Echoes back the input string provided by the client.
+        /// </summary>
+        /// <param name="input">The string to be echoed back.</param>
+        /// <returns>The same string that was provided as input.</returns>
+        [HttpGet("echo")]
+        [ProducesResponseType(typeof(string), 200)]
+        public IActionResult Echo([FromQuery] string input)
+        {
+            if (string.IsNullOrEmpty(input))
+            {
+                return BadRequest("Input cannot be null or empty.");
+            }
+
+            return Ok(new { echoedValue = input });
+        }
+
+        /// <summary>
+        /// Create customer (organization with contact or self-contatct org for non business users) in helios
+        /// </summary>
+        /// <param name="newCustomer">DTO object with customer data</param>
+        /// <response code="200">new customer id (TabCisOrg.ID)</response>
+        /// <response code="500">If there was an error creating customer</response>
+        [HttpPost("customer")]
+        [ProducesResponseType(typeof(int), 200)]
+        [ProducesResponseType(typeof(string), 500)]
+        public IActionResult CreateCustomer([FromBody] NewCustomerDto newCustomer)
+        {
+            try
+            {                
+                return Ok(-1);
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error creating customer");
+                return StatusCode(500, $"An error occurred while creating customer\n\n{ex.ToString()}");
+            }
+        }
+
+        /// <summary>
+        /// Create order in helios and do next steps with it
+        /// </summary>
+        /// <param name="newOrder">DTO object with order data</param>
+        /// <response code="200">new order id</response>
+        /// <response code="500">If there was an error placing order</response>
+        [HttpPost("order")]
+        [ProducesResponseType(typeof(int), 200)]
+        [ProducesResponseType(typeof(string), 500)]
+        public IActionResult PlaceOrder([FromBody] NewOrderDto newOrder)
+        {
+            try
+            {
+                /*
+                Vytvoření expedičního příkazu
+                EXEC dbo.hp_InsertHlavickyOZ 
+                po vytvoření ještě zaktualizovat další sloupečky co nešly vyplnit pomocí procedury
+                UPDATE [TabDokladyZbozi] SET ? WHERE ID = ?
+                NavaznaObjednavka, StredNaklad, FormaUhrady, FormaDopravy, Poznamka, CisloZakazky
+
+
+                získat IDSklad ID, které jsou potřeba k importu položek procedurou hp_InsertPolozkyOZ
+                SELECT ID, IDSklad FROM [TabStavSkladu] WHERE IDKmenZbozi = ? AND IDSklad IN (?)
+
+                import položek expedničního pžíkazu EXEC hp_InsertPolozkyOZ
+
+                Přidat poznámku k položce expedničního příkazu UPDATE [TabPohybyZbozi] SET ? WHERE ID = ?
+                Poznamka
+
+                Podle dokumentace  po dokončení importu expedičního příkazu ještě zavolat tyto dva dotazy
+                EXEC dbo.hp_VypCenOZPolozek_IDDokladu @IDDoklad = ?, @AktualizaceSlev = 1
+                UPDATE TabDokladyZbozi SET BlokovaniEditoru=NULL WHERE Id = ?
+
+                */
+                throw new Exception("Error creating item - headers");
+                return Ok(-1);
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error placing order");
+                return StatusCode(500, $"An error occurred while placing the order\n\n{ex.ToString()}");
+            }
+        }
+
+        // [HttpGet("orders/statuses")]
+        // public IActionResult GetOrdersStatuses()
+        // {
+        //     try
+        //     {
+        //         return Ok();
+        //     }
+        //     catch (Exception ex)
+        //     {
+        //         this._logger.LogError(ex, "Error retrieving order status");
+        //         return StatusCode(500, "An error occurred while retrieving the order status.");
+        //     }
+        // }
+
+        /// <summary>
+        /// Get all customers changed in last x days
+        /// </summary>
+        /// <param name="daysCount">number of days when last change was made</param>
+        /// <response code="200">customer id, price level and discount amount</response>
+        /// <response code="500">If there was an error aquiring data</response>
+
+        [HttpGet("customer/changes/{daysCount}")]
+        [ProducesResponseType(typeof(List<StockLevelDto>), 200)]
+        [ProducesResponseType(typeof(string), 500)]
+
+        public async Task<IActionResult> GetCustomerChanges([FromRoute] int daysCount)
+        {
+            try
+            {
+                var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<UserChange>>($"api/v1/browses/data/{this._settings.DbName}/1?select=TabCisOrg.CenovaUroven,TabCisOrg.IDSOZsleva&filter=TabCisOrg.DatZmeny>={DateTime.Now.AddDays(-1 * daysCount):yyyy-MM-dd}");
+
+                return Ok(rawdata.Rows.Select(q => new { q.Row.ID, q.Row.PriceLevel, q.Row.Discount }));
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error retrieving data");
+                return StatusCode(500, $"Error retrieving data\n\n{ex.ToString()}");
+            }
+        }
+
+        /// <summary>
+        /// Gets stock levels for all products across selected warehouses.
+        /// </summary>
+        /// <remarks>
+        /// Returns a list of products with their stock levels in each warehouse.
+        /// </remarks>
+        /// <response code="200">Returns the list of stock levels</response>
+        /// <response code="500">If there was an error retrieving stock levels</response>
+
+        [HttpGet("stocks")]
+        [ProducesResponseType(typeof(List<StockLevelDto>), 200)]
+        [ProducesResponseType(typeof(string), 500)]
+
+        public async Task<IActionResult> GetStockLevels()
+        {
+            try
+            {
+                var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabStavSkladu>>($"api/v1/browses/data/{this._settings.DbName}/67?select=TabStavSkladu.IDKmenZbozi,TabStavSkladu.IDSklad,TabStavSkladu.Mnozstvi&filter=TabStavSkladu.IDSklad IN (100,200,300)");
+
+                List<StockLevelDto> result = new List<StockLevelDto>();
+                foreach (var productData in rawdata.Rows.GroupBy(q => q.Row.ProductId))
+                {
+                    result.Add(new StockLevelDto()
+                    {
+                        ProductId = productData.Key,
+                        StockLevels = string.Join(";", productData.Select(q => $"{q.Row.WarehouseId}:{q.Row.Amount}"))
+                    });
+                }
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error retrieving stock levels");
+                return StatusCode(500, $"An error occurred while retrieving stock levels\n\n{ex.ToString()}");
+            }
+        }
+
+        /// <summary>
+        /// Gets whole sale catalog - all products to offer on eshop
+        /// </summary>
+        /// <remarks>
+        /// Returns a list of products with all metadata and related info like prices, related products and so...
+        /// </remarks>
+        /// <response code="200">Returns the list of products to offer to customer</response>
+        /// <response code="500">If there was an error retrieving products</response>
+
+        [HttpGet("products")]
+        [ProducesResponseType(typeof(List<EshopProduct>), 200)]
+        [ProducesResponseType(typeof(string), 500)]
+        public async Task<IActionResult> GetCatalog()
+        {
+            try
+            {
+                //first create very basic list of products and convert it into our dto
+                var data = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKmenZboziDto>>($"api/v1/browses/data/{this._settings.DbName}/2?select=TabKmenZbozi.SkupZbo, TabKmenZbozi.RegCis, TabKmenZbozi.Nazev1, TabKmenZbozi.SKP, TabKmenZbozi.Poznamka, TabKmenZbozi.MJEvidence, TabKmenZbozi.SazbaDPHVystup, TabKmenZbozi.Hmotnost, TabKmenZbozi.Objem, TabKmenZbozi.Vyska, TabKmenZbozi.Sirka, TabKmenZbozi.Hloubka, TabKmenZbozi.DatZmeny, TabKmenZbozi.IdSortiment, TabKmenZbozi.Vyrobce, TabKmenZbozi._WebovyPriznak, TabKmenZbozi.Minimum_Odberatel, TabKmenZbozi.Minimum_Baleni_Dodavatel, TabKmenZbozi._VOCBasic, TabKmenZbozi._VOCBronze, TabKmenZbozi._VOCGold, TabKmenZbozi._VOCSilver, TabKmenZbozi._Priorita, TabKmenZbozi._CeskyVyrobek, TabKmenZbozi._Eco, TabKmenZbozi._Novinka, TabKmenZbozi._Sleva, TabKmenZbozi._Doporucujeme, TabKmenZbozi._Vyprodej, TabKmenZbozi._ExckluzivneUNas, TabKmenZbozi._PouzeNaICO, TabKmenZbozi._GHS01, TabKmenZbozi._GHS02, TabKmenZbozi._GHS03, TabKmenZbozi._GHS04, TabKmenZbozi._GHS05, TabKmenZbozi._GHS06, TabKmenZbozi._GHS07, TabKmenZbozi._GHS08, TabKmenZbozi._GHS09, TabKmenZbozi._Doprava, TabKmenZbozi._Znacka, TabKmenZbozi.PocetBaleniVeVrstve, TabKmenZbozi._ProdejPoBalenich, TabKmenZbozi._SkladoveDostupnosti&filter=TabKmenZbozi._WebovyPriznak IN (1,2,3,7,8,9)");
+                var result = data.Rows.Select(q => q.Row.ToEshopProduct()).ToList();
+
+                // prices
+                // first get price levels
+                try
+                {
+                    var priceLevels = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabCisNC>>($"api/v1/browses/data/{this._settings.DbName}/51?select=TabCisNC.Nazev,TabCisNC.CenovaUroven");
+                    var heliosPrices = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabNC>>($"api/v1/browses/data/{this._settings.DbName}/50?select=TabNC.CenovaUroven,TabNC.IDKmenZbozi,TabNC.CenaKC,TabNC.BezDPH&filter=TabNC.CenovaUroven NOT IN (100,101,102,103)");
+
+                    foreach (var productPrices in heliosPrices.Rows.GroupBy(q => q.Row.ProductBaseId))
+                    {
+                        var parent = result.FirstOrDefault(q => q.ID == productPrices.Key);
+                        if (parent != null)
+                        {
+                            // we have reference to product of interest - other can be ignored
+                            List<PriceDto> prices = new List<PriceDto>();
+                            foreach (var singlePrice in productPrices)
+                            {
+                                prices.Add(new PriceDto()
+                                {
+                                    PriceCZK = singlePrice.Row.PriceCZK,
+                                    PriceWithoutVAT = singlePrice.Row.VatInfo,
+                                    PriceLevelID = singlePrice.Row.PriceLevelId,
+                                    PriceLevelName = priceLevels.Rows.First(q => q.Row.PriceLevelID == singlePrice.Row.PriceLevelId).Row.PriceLevelName
+                                });
+                            }
+                            parent.Prices = prices;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    this._logger.LogError(ex, "Product prices composition failed");
+                    throw new Exception("Product prices composition failed", ex);
+                }
+
+
+                //now add alternatives - download all and reference by id in all used products
+                try
+                {
+                    var alternativesHeliosList = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<ProductReferencesHigherLower_hvw_ANStPribuzneProdukty>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStPribuzneProdukty?select=hvw_ANStPribuzneProdukty.vyssi,hvw_ANStPribuzneProdukty.nizsi");
+                    foreach (var alternativeItems in alternativesHeliosList.Rows.GroupBy(q => q.Row.ID))
+                    {
+                        var parent = result.FirstOrDefault(q => q.ID == alternativeItems.Key);
+                        if (parent != null)
+                        {
+                            // we have reference to product of interest - other can be ignored
+                            List<ProductRelation> relations = new List<ProductRelation>();
+                            foreach (var productAlternative in alternativeItems)
+                            {
+                                relations.Add(new ProductRelation()
+                                {
+                                    HigherVariant = productAlternative.Row.HigherProductId,
+                                    LowerVariant = productAlternative.Row.LowerProductId
+                                });
+                            }
+                            parent.Alternatives = relations;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    this._logger.LogError(ex, "Alternative product composition failed");
+                    throw new Exception("Alternative product composition failed", ex);
+                }
+
+                //now add related - download all and reference by id in all used products
+                try
+                {
+                    var relatedHeliosList = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<ProductReferencesHigherLower_hvw_ANStPribuzneProdukty>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStSouvisejiciProdukty?select=hvw_ANStSouvisejiciProdukty.vyssi,hvw_ANStSouvisejiciProdukty.nizsi");
+                    foreach (var relativeItems in relatedHeliosList.Rows.GroupBy(q => q.Row.ID))
+                    {
+                        var parent = result.FirstOrDefault(q => q.ID == relativeItems.Key);
+                        if (parent != null)
+                        {
+                            // we have reference to product of interest - other can be ignored
+                            List<ProductRelation> relations = new List<ProductRelation>();
+                            foreach (var productRelative in relativeItems)
+                            {
+                                relations.Add(new ProductRelation()
+                                {
+                                    HigherVariant = productRelative.Row.HigherProductId,
+                                    LowerVariant = productRelative.Row.LowerProductId
+                                });
+                            }
+                            parent.RelatedProducts = relations;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    this._logger.LogError(ex, "Relative product composition failed");
+                    throw new Exception("Relative product composition failed", ex);
+                }
+
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error retrieving catalog");
+                return StatusCode(500, $"An error occurred while retrieving the catalog\n\n{ex.ToString()}");
+            }
+        }
+    }
+}
