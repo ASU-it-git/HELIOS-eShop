@@ -5,6 +5,8 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Host.UseWindowsService();
+
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information() 
     .Enrich.FromLogContext()   
