@@ -5,19 +5,28 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseWindowsService();
-
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information() 
     .Enrich.FromLogContext()   
     .WriteTo.Console()         
-    .WriteTo.File("Logs/app-.log",
+    .WriteTo.File(@"C:\inetpub\wwwroot\DF.Helios.API\logs\app-.log",
                   rollingInterval: RollingInterval.Day,
                   retainedFileCountLimit: 30,
                   outputTemplate: "[{Timestamp:yyyy-MM-dd HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}")
     .CreateLogger();
 
+
 builder.Host.UseSerilog();
+
+builder.Host.UseWindowsService();
+
+// builder.WebHost
+//     .UseKestrel((context, options) =>
+//     {        
+//         options.Configure(context.Configuration.GetSection("Kestrel"));
+//     })    
+//     .UseUrls("http://0.0.0.0:8890");
+
 
 builder.Services.Configure<HeliosApiSettings>(
     builder.Configuration.GetSection("HeliosApiSettings")
