@@ -14,6 +14,9 @@ namespace DF.Helios.HelperAPI.DTO
         public Address BillingAddress { get; set; }
         public Address? ShippingAddress { get; set; }
 
+        public string? Phone { get; set; }
+        public string? Email { get; set; }
+
         public string? FirmName { get; set; }
 
         public string? IC { get; set; }
@@ -22,5 +25,7 @@ namespace DF.Helios.HelperAPI.DTO
         public string LastName { get; set; }
         public string? TitleBefore { get; set; }
         public string? TitleAfter { get; set; } 
+
+        public string LoginEmail { get; set; }
     }
 }

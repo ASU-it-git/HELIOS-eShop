@@ -4,10 +4,8 @@ using DF.Helios.HelperAPI.Services;
 using DF.Helios.HelperAPI.Settings;
 using Microsoft.Extensions.Options;
 using DF.Helios.HelperAPI.Helios.DTO;
-using System.Threading.Tasks;
 using DF.Helios.HelperAPI.BL;
 using System.Text.Json;
-using Microsoft.OpenApi.Models;
 
 namespace DF.Helios.HelperAPI.Controllers
 {
@@ -53,21 +51,90 @@ namespace DF.Helios.HelperAPI.Controllers
         /// Create customer (organization with contact or self-contatct org for non business users) in helios
         /// </summary>
         /// <param name="newCustomer">DTO object with customer data</param>
-        /// <response code="200">new customer id (TabCisOrg.ID)</response>
+        /// <response code="200">new customer info</response>
         /// <response code="500">If there was an error creating customer</response>
         [HttpPost("customer")]
-        [ProducesResponseType(typeof(int), 200)]
+        [ProducesResponseType(typeof(NewCustomerData), 200)]
         [ProducesResponseType(typeof(string), 500)]
         public IActionResult CreateCustomer([FromBody] NewCustomerDto newCustomer)
         {
             try
-            {                
-                return Ok(-1);
+            {
+                this._logger.LogInformation($"Payload:Request:CreateCustomer:{System.Text.Json.JsonSerializer.Serialize(newCustomer, new JsonSerializerOptions() { WriteIndented = false })}");
+
+                NewCustomerData resp = new NewCustomerData() { OrganizationId = -1 };
+                if (newCustomer.IsFirm)
+                {
+                    /*
+{
+  "row": {
+    "TabCisOrg._WEB": true,
+    "TabCisOrg.Fakturacni": true,
+    "TabCisOrg.CenovaUroven": 103,
+    "TabCisOrg.ICO": "75412209",
+    "TabCisOrg.DIC": "CZ8309153578",
+    "TabCisOrg.Nazev":"Mgr. Jindřich Březina",
+    "TabCisOrg.Místo":"Zlín-Kudlov",
+    "TabCisOrg.Ulice":"Výšina",
+    "TabCisOrg.PopCislo":"650",
+    "TabCisOrg.PSC":"76001",    
+    "TabCisOrg.JeOdberatel":true,    
+  }
+}
+
+{
+    "id": 15215,
+    "rowVersion": "000000000D4A57FF"
+}
+
+INSERT INTO [TabCisOrg]
+MU, ICO, DIC, Nazev, Jmeno, Prijmeni, Místo, Ulice, PopCislo, OrCislo, PSC , IdZeme, JeOdberatel
+
+INSERT INTO [TabCisOrg_EXT]
+ID, _WEB
+
+                    */
+                    //create organization
+
+                    //create contact
+
+                    //
+                }
+                else
+                {
+
+                }
+
+                return Ok(resp);
             }
             catch (Exception ex)
             {
                 this._logger.LogError(ex, "Error creating customer");
                 return StatusCode(500, $"An error occurred while creating customer\n\n{ex.ToString()}");
+            }
+        }
+
+        /// <summary>
+        /// Update customer data in helios
+        /// </summary>
+        /// <param name="editCustomer">DTO object with customer data</param>
+        /// <response code="200">true if update was successful</response>
+        /// <response code="500">If there was an error updating customer data</response>
+        [HttpPut("customer")]
+        [ProducesResponseType(typeof(bool), 200)]
+        [ProducesResponseType(typeof(string), 500)]
+        public IActionResult UpdateCustomer([FromBody] UpdateCustomerDto editCustomer)
+        {
+            try
+            {
+                this._logger.LogInformation($"Payload:Request:UpdateCustomer:{System.Text.Json.JsonSerializer.Serialize(editCustomer, new JsonSerializerOptions() { WriteIndented = false })}");
+
+                return Ok(false);
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error updating customer");
+                return StatusCode(500, $"An error occurred while updating customer\n\n{ex.ToString()}");
             }
         }
 
@@ -84,6 +151,7 @@ namespace DF.Helios.HelperAPI.Controllers
         {
             try
             {
+                this._logger.LogInformation($"Payload:Request:PlaceOrder:{System.Text.Json.JsonSerializer.Serialize(newOrder, new JsonSerializerOptions() { WriteIndented = false })}");
                 /*
                 Vytvoření expedičního příkazu
                 EXEC dbo.hp_InsertHlavickyOZ 
@@ -95,9 +163,9 @@ namespace DF.Helios.HelperAPI.Controllers
                 získat IDSklad ID, které jsou potřeba k importu položek procedurou hp_InsertPolozkyOZ
                 SELECT ID, IDSklad FROM [TabStavSkladu] WHERE IDKmenZbozi = ? AND IDSklad IN (?)
 
-                import položek expedničního pžíkazu EXEC hp_InsertPolozkyOZ
+                import položek expedničního pžíkazuEXEC hp_InsertPolozkyOZ
 
-                Přidat poznámku k položce expedničního příkazu UPDATE [TabPohybyZbozi] SET ? WHERE ID = ?
+                Přidat poznámku k položce expedničního příkazuUPDATE [TabPohybyZbozi] SET ? WHERE ID = ?
                 Poznamka
 
                 Podle dokumentace  po dokončení importu expedičního příkazu ještě zavolat tyto dva dotazy
@@ -137,7 +205,7 @@ namespace DF.Helios.HelperAPI.Controllers
         /// <response code="500">If there was an error aquiring data</response>
 
         [HttpGet("customer/changes/{daysCount}")]
-        [ProducesResponseType(typeof(List<StockLevelDto>), 200)]
+        [ProducesResponseType(typeof(List<UserChangeDto>), 200)]
         [ProducesResponseType(typeof(string), 500)]
 
         public async Task<IActionResult> GetCustomerChanges([FromRoute] int daysCount)
@@ -146,7 +214,7 @@ namespace DF.Helios.HelperAPI.Controllers
             {
                 var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<UserChange>>($"api/v1/browses/data/{this._settings.DbName}/1?select=TabCisOrg.CenovaUroven,TabCisOrg.IDSOZsleva&filter=TabCisOrg.DatZmeny>={DateTime.Now.AddDays(-1 * daysCount):yyyy-MM-dd}");
 
-                return Ok(rawdata.Rows.Select(q => new { q.Row.ID, q.Row.PriceLevel, q.Row.Discount }));
+                return Ok(rawdata.Rows.Select(q => new UserChangeDto() { ID = q.Row.ID, PriceLevel = q.Row.PriceLevel, Discount = q.Row.Discount }));
             }
             catch (Exception ex)
             {
@@ -189,6 +257,63 @@ namespace DF.Helios.HelperAPI.Controllers
             {
                 this._logger.LogError(ex, "Error retrieving stock levels");
                 return StatusCode(500, $"An error occurred while retrieving stock levels\n\n{ex.ToString()}");
+            }
+        }
+
+        /// <summary>
+        /// Gets order states
+        /// </summary>
+        /// <remarks>
+        /// Returns a list of order states.
+        /// </remarks>
+        /// <response code="200">Returns the list of order states.</response>
+        /// <response code="500">If there was an error retrieving order states</response>
+
+        [HttpGet("orders")]
+        [ProducesResponseType(typeof(List<OrderStatus>), 200)]
+        [ProducesResponseType(typeof(string), 500)]
+
+        public async Task<IActionResult> GetOrderStates()
+        {
+            try
+            {
+                return Ok(new List<OrderStatus>());
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error retrieving order states");
+                return StatusCode(500, $"An error occurred while retrieving order states\n\n{ex.ToString()}");
+            }
+        }
+
+        /// <summary>
+        /// Get category tree
+        /// </summary>
+        /// <remarks>
+        /// Returns a list categories and sub categories
+        /// </remarks>
+        /// <response code="200">Returns the list of categories and sub categories</response>
+        /// <response code="500">If there was an error retrieving categories and sub categories</response>
+
+        [HttpGet("categories")]
+        [ProducesResponseType(typeof(List<Category>), 200)]
+        [ProducesResponseType(typeof(string), 500)]
+
+        public async Task<IActionResult> GetCategories()
+        {
+            try
+            {
+                /*
+      SELECT [ID],[IDNadrazene],[K1],[K2],[K3],[K4],[K5],[Nazev]
+      FROM [TabSortiment] 
+      WHERE Nazev NOT LIKE 'X %' ORDER BY depth, Nazev ASC
+      */
+                return Ok(new List<Category>());
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error retrieving categories");
+                return StatusCode(500, $"An error occurred while retrieving categories\n\n{ex.ToString()}");
             }
         }
 
