@@ -303,18 +303,68 @@ ID, _WEB
         {
             try
             {
-                /*
-      SELECT [ID],[IDNadrazene],[K1],[K2],[K3],[K4],[K5],[Nazev]
-      FROM [TabSortiment] 
-      WHERE Nazev NOT LIKE 'X %' ORDER BY depth, Nazev ASC
-      */
-                return Ok(new List<Category>());
+                var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabSortiment>>($"api/v1/browses/data/{this._settings.DbName}/776?select=TabSortiment.IDNadrazene,TabSortiment.K1,TabSortiment.K2,TabSortiment.K3,TabSortiment.K4,TabSortiment.K5,TabSortiment.Nazev&filter=TabSortiment.Nazev NOT LIKE 'X %'");
+
+                List<Category> result = new List<Category>();
+                foreach (var toplevel in rawdata.Rows.Where(q => q.Row.ParentId == null))
+                {
+                    Category parent = new Category()
+                    {
+                        Depth = toplevel.Row.ToDepth(),
+                        ID = toplevel.Row.ID,
+                        K1 = toplevel.Row.K1,
+                        K2 = toplevel.Row.K2,
+                        K3 = toplevel.Row.K3,
+                        K4 = toplevel.Row.K4,
+                        K5 = toplevel.Row.K5,
+                        Name = toplevel.Row.Name,
+                        Subcategories = new List<Category>()
+                    };
+
+                    parent.Subcategories = this.GetDirectChilderns(toplevel.Row.ID, ref rawdata);
+
+                    result.Add(parent);
+                }
+
+                return Ok(result);
             }
             catch (Exception ex)
             {
                 this._logger.LogError(ex, "Error retrieving categories");
                 return StatusCode(500, $"An error occurred while retrieving categories\n\n{ex.ToString()}");
             }
+        }
+
+        /// <summary>
+        /// Tree traversal to create category tree
+        /// </summary>
+        /// <param name="myId">my id - parent for childern</param>
+        /// <param name="rawData">category collection</param>
+        /// <returns>all child categories and its childerns</returns>
+        private List<Category> GetDirectChilderns(int myId, ref HeliosListResponseDto<TabSortiment> rawData)
+        {
+            List<Category> result = new List<Category>();
+            foreach (var toplevel in rawData.Rows.Where(q => q.Row.ParentId == myId))
+            {
+                Category parent = new Category()
+                {
+                    Depth = toplevel.Row.ToDepth(),
+                    ID = toplevel.Row.ID,
+                    K1 = toplevel.Row.K1,
+                    K2 = toplevel.Row.K2,
+                    K3 = toplevel.Row.K3,
+                    K4 = toplevel.Row.K4,
+                    K5 = toplevel.Row.K5,
+                    Name = toplevel.Row.Name,
+                    ParentCategoryID = myId,
+                    Subcategories = new List<Category>()
+                };
+
+                parent.Subcategories = this.GetDirectChilderns(toplevel.Row.ID, ref rawData);
+
+                result.Add(parent);
+            }
+            return result;
         }
 
         /// <summary>

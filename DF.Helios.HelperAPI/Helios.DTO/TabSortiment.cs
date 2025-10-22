@@ -12,8 +12,7 @@ namespace DF.Helios.HelperAPI.Helios.DTO
 
         [JsonPropertyName("TabSortiment.ID")]
         public int ID { get; set; }
-        [JsonPropertyName("TabSortiment.ID")]
-
+        [JsonPropertyName("TabSortiment.IDNadrazene")]
         public int? ParentId { get; set; }
 
 

@@ -22,10 +22,27 @@ namespace DF.Helios.HelperAPI.BL
         {
             EshopProduct result = new EshopProduct();
             Type eshopProductType = result.GetType();
-            foreach (var property in payload.GetType().GetProperties(BindingFlags.Public| BindingFlags.Instance))
+            foreach (var property in payload.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
                 eshopProductType.GetProperty(property.Name)!.SetValue(result, property.GetValue(payload));
             }
+
+            return result;
+        }
+        
+        /// <summary>
+        /// Convert Kx flags in category into numeric depth
+        /// </summary>
+        /// <param name="categoryRawData">raw helios category object</param>
+        /// <returns>depth based on K2-5</returns>
+        public static int ToDepth(this TabSortiment categoryRawData)
+        {
+            int result = 0;
+
+            if (!string.IsNullOrWhiteSpace(categoryRawData.K2)) { result++; }
+            if (!string.IsNullOrWhiteSpace(categoryRawData.K3)) { result++; }
+            if (!string.IsNullOrWhiteSpace(categoryRawData.K4)) { result++; }
+            if (!string.IsNullOrWhiteSpace(categoryRawData.K5)) { result++; }
 
             return result;
         }
