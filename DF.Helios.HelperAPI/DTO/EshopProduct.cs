@@ -57,6 +57,8 @@ namespace DF.Helios.HelperAPI.DTO
         public bool _ProdejPoBalenich { get; set; }
         public int? _SkladoveDostupnosti { get; set; }
 
+        public bool _ADR { get; set; }
+
         /// <summary>
         /// Alternative products list
         /// </summary>

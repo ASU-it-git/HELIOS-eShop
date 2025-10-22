@@ -142,6 +142,9 @@ namespace DF.Helios.HelperAPI.Helios.DTO
 
         [JsonPropertyName("TabKmenZbozi._SkladoveDostupnosti")]
         public int? _SkladoveDostupnosti { get; set; }
+
+        [JsonPropertyName("TabKmenZbozi._ADR")]
+        public bool _ADR { get; set; }
     }
 
 }
