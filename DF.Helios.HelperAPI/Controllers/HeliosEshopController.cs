@@ -421,6 +421,38 @@ ID, _WEB
                     throw new Exception("Product prices composition failed", ex);
                 }
 
+                //add parameters
+                // first get param dictionary
+                var paramDictionaryRaw = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<HVW_ANStParametryKmenovKarty>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStParametryKmenovKarty?select=hvw_ANStParametryKmenovKarty.Parametr");
+                Dictionary<int, string> parametersCatalog = paramDictionaryRaw.Rows.ToDictionary(k => k.Row.ID, v => v.Row.Parametr ?? "");
+
+                // now get all params
+                var allParametersRelations = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<HVW_ANStPrirazeniParametruKmenovychK>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStPrirazeniParametruKmenovychK?select=hvw_ANStPrirazeniParametruKmenovychK.IDKmenZbozi,hvw_ANStPrirazeniParametruKmenovychK.IDParametr,hvw_ANStPrirazeniParametruKmenovychK.Cislo,hvw_ANStPrirazeniParametruKmenovychK.Text,hvw_ANStPrirazeniParametruKmenovychK.MJ,hvw_ANStPrirazeniParametruKmenovychK.AnoNe");
+
+                // asociate values to parent product
+                foreach (var productParameters in allParametersRelations.Rows.GroupBy(q => q.Row.ProductId))
+                {
+                    var parent = result.FirstOrDefault(q => q.ID == productParameters.Key);
+                    if (parent != null)
+                    {
+                        // we have reference to product of interest - other can be ignored
+                        List<Parameter> parameters = new List<Parameter>();
+                        foreach (var singleParam in productParameters)
+                        {
+                            parameters.Add(new Parameter()
+                            {
+                                AnoNe = singleParam.Row.AnoNe,
+                                Cislo = singleParam.Row.Cislo,
+                                MJ = singleParam.Row.MJ,
+                                Name = parametersCatalog[singleParam.Row.ParametrId],
+                                ParametrId = singleParam.Row.ParametrId,
+                                ProductId = productParameters.Key,
+                                Text = singleParam.Row.Text
+                            });
+                        }
+                        parent.Parameters = parameters;
+                    }
+                }
 
                 //now add alternatives - download all and reference by id in all used products
                 try
