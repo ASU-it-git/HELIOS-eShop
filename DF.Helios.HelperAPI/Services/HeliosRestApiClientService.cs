@@ -14,6 +14,7 @@ namespace DF.Helios.HelperAPI.Services
         private readonly HeliosApiSettings _settings;
         private readonly HttpClient _httpClient;
         private string _bearerToken;
+        private DateTime _tokenValidTill = DateTime.MinValue;
         private ILogger<HeliosRestApiClientService> _logger;
 
         public HeliosRestApiClientService(
@@ -39,7 +40,7 @@ namespace DF.Helios.HelperAPI.Services
         private async Task EnsureHttpConnection()
         {
             // Check if the bearer token is already set and not empty
-            if (!string.IsNullOrEmpty(_bearerToken))
+            if (!string.IsNullOrEmpty(_bearerToken) && DateTime.Now < this._tokenValidTill)
             {
                 return;
             }
@@ -83,7 +84,8 @@ namespace DF.Helios.HelperAPI.Services
 
             var responseBody = await response.Content.ReadAsStringAsync();
             using var doc = JsonDocument.Parse(responseBody);
-            _bearerToken = doc.RootElement.GetProperty("access_token").GetString();
+            this._bearerToken = doc.RootElement.GetProperty("access_token").GetString();
+            this._tokenValidTill = DateTime.Now.AddMinutes(15);
 
             _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _bearerToken);
         }
