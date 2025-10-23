@@ -458,23 +458,26 @@ ID, _WEB
                 try
                 {
                     var alternativesHeliosList = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<ProductReferencesHigherLower_hvw_ANStPribuzneProdukty>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStPribuzneProdukty?select=hvw_ANStPribuzneProdukty.vyssi,hvw_ANStPribuzneProdukty.nizsi");
-                    foreach (var alternativeItems in alternativesHeliosList.Rows.GroupBy(q => q.Row.ID))
+                    foreach (var alternativeItem in alternativesHeliosList.Rows)
                     {
-                        //this._logger.LogInformation($"")
-                        var parent = result.FirstOrDefault(q => q.ID == alternativeItems.Key);
+                        var parent = result.FirstOrDefault(q => q.ID == alternativeItem.Row.HigherProductId);
                         if (parent != null)
                         {
-                            // we have reference to product of interest - other can be ignored
-                            List<ProductRelation> relations = new List<ProductRelation>();
-                            foreach (var productAlternative in alternativeItems)
+                            parent.Alternatives.Add(new ProductRelation()
                             {
-                                relations.Add(new ProductRelation()
-                                {
-                                    HigherVariant = productAlternative.Row.HigherProductId,
-                                    LowerVariant = productAlternative.Row.LowerProductId
-                                });
-                            }
-                            parent.Alternatives = relations;
+                                HigherVariant = alternativeItem.Row.HigherProductId,
+                                LowerVariant = alternativeItem.Row.LowerProductId
+                            });
+                        }
+
+                        parent = result.FirstOrDefault(q => q.ID == alternativeItem.Row.LowerProductId);
+                        if (parent != null)
+                        {
+                            parent.Alternatives.Add(new ProductRelation()
+                            {
+                                HigherVariant = alternativeItem.Row.HigherProductId,
+                                LowerVariant = alternativeItem.Row.LowerProductId
+                            });
                         }
                     }
                 }
@@ -488,22 +491,28 @@ ID, _WEB
                 try
                 {
                     var relatedHeliosList = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<ProductReferencesHigherLower_hvw_ANStPribuzneProdukty>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStSouvisejiciProdukty?select=hvw_ANStSouvisejiciProdukty.vyssi,hvw_ANStSouvisejiciProdukty.nizsi");
-                    foreach (var relativeItems in relatedHeliosList.Rows.GroupBy(q => q.Row.ID))
+                    foreach (var relativeItem in relatedHeliosList.Rows)
                     {
-                        var parent = result.FirstOrDefault(q => q.ID == relativeItems.Key);
+                        var parent = result.FirstOrDefault(q => q.ID == relativeItem.Row.HigherProductId);
                         if (parent != null)
                         {
                             // we have reference to product of interest - other can be ignored
-                            List<ProductRelation> relations = new List<ProductRelation>();
-                            foreach (var productRelative in relativeItems)
+                            parent.RelatedProducts.Add(new ProductRelation()
                             {
-                                relations.Add(new ProductRelation()
-                                {
-                                    HigherVariant = productRelative.Row.HigherProductId,
-                                    LowerVariant = productRelative.Row.LowerProductId
-                                });
-                            }
-                            parent.RelatedProducts = relations;
+                                HigherVariant = relativeItem.Row.HigherProductId,
+                                LowerVariant = relativeItem.Row.LowerProductId
+                            });
+                        }
+
+                        parent = result.FirstOrDefault(q => q.ID == relativeItem.Row.LowerProductId);
+                        if (parent != null)
+                        {
+                            // we have reference to product of interest - other can be ignored
+                            parent.RelatedProducts.Add(new ProductRelation()
+                            {
+                                HigherVariant = relativeItem.Row.HigherProductId,
+                                LowerVariant = relativeItem.Row.LowerProductId
+                            });
                         }
                     }
                 }
