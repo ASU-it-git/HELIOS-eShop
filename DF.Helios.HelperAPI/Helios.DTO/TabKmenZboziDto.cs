@@ -145,6 +145,10 @@ namespace DF.Helios.HelperAPI.Helios.DTO
 
         [JsonPropertyName("TabKmenZbozi._ADR")]
         public bool _ADR { get; set; }
+
+        [JsonPropertyName("TabKmenZbozi._GaranceCeny")]
+        public bool? _GaranceCeny { get; set; }
+        
     }
 
 }

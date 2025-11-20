@@ -10,6 +10,7 @@ namespace DF.Helios.HelperAPI.DTO
         public string PriceWithoutVAT { get; set; }
         public decimal PriceCZK { get; set; }
         public decimal PriceLevelID { get; set; }
+        public int ID { get; set; }
         public string PriceLevelName { get; set; }
     }
 }
