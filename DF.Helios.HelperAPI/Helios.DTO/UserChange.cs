@@ -20,6 +20,6 @@ namespace DF.Helios.HelperAPI.Helios.DTO
         }
 
         [JsonPropertyName("TabCisOrg.IDSOZsleva")]
-        public decimal? Discount { get; set; }
+        public int? Discount { get; set; }
     }
 }

@@ -26,7 +26,7 @@ namespace DF.Helios.HelperAPI.Helios.DTO
         [JsonPropertyName("TabKmenZbozi.MJEvidence")]
         public string MJEvidence { get; set; }
 
-        [JsonPropertyName("TabKmenZbozi.SazbaDPHVystup")]
+        [JsonPropertyName("TabKmenZbozi.SazbaDPHAktVystup")]
         public int? SazbaDPHVystup { get; set; }
 
         [JsonPropertyName("TabKmenZbozi.Hmotnost")]

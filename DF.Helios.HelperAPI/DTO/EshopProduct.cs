@@ -73,6 +73,12 @@ namespace DF.Helios.HelperAPI.DTO
         /// </summary>
         public List<PriceDto> Prices { get; set; } = new List<PriceDto>();
 
+
+        /// <summary>
+        /// All discounts for product
+        /// </summary>
+        public List<ProductDiscount> Discounts { get; set; } = new List<ProductDiscount>();
+
         /// <summary>
         /// Parameters associeated with product
         /// </summary>

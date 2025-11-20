@@ -214,7 +214,7 @@ ID, _WEB
             {
                 var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<UserChange>>($"api/v1/browses/data/{this._settings.DbName}/1?select=TabCisOrg.CenovaUroven,TabCisOrg.IDSOZsleva&filter=TabCisOrg.DatZmeny>={DateTime.Now.AddDays(-1 * daysCount):yyyy-MM-dd}");
 
-                return Ok(rawdata.Rows.Select(q => new UserChangeDto() { ID = q.Row.ID, PriceLevel = q.Row.PriceLevel, Discount = q.Row.Discount }));
+                return Ok(rawdata.Rows.Select(q => new UserChangeDto() { ID = q.Row.ID, PriceLevel = q.Row.PriceLevel, DiscountId = q.Row.Discount }));
             }
             catch (Exception ex)
             {
@@ -384,7 +384,7 @@ ID, _WEB
             try
             {
                 //first create very basic list of products and convert it into our dto
-                var data = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKmenZboziDto>>($"api/v1/browses/data/{this._settings.DbName}/2?select=TabKmenZbozi.SkupZbo, TabKmenZbozi.RegCis, TabKmenZbozi.Nazev1, TabKmenZbozi.SKP, TabKmenZbozi.Poznamka, TabKmenZbozi.MJEvidence, TabKmenZbozi.SazbaDPHVystup, TabKmenZbozi.Hmotnost, TabKmenZbozi.Objem, TabKmenZbozi.Vyska, TabKmenZbozi.Sirka, TabKmenZbozi.Hloubka, TabKmenZbozi.DatZmeny, TabKmenZbozi.IdSortiment, TabKmenZbozi.Vyrobce, TabKmenZbozi._WebovyPriznak, TabKmenZbozi.Minimum_Odberatel, TabKmenZbozi.Minimum_Baleni_Dodavatel, TabKmenZbozi._VOCBasic, TabKmenZbozi._VOCBronze, TabKmenZbozi._VOCGold, TabKmenZbozi._VOCSilver, TabKmenZbozi._Priorita, TabKmenZbozi._CeskyVyrobek, TabKmenZbozi._Eco, TabKmenZbozi._Novinka, TabKmenZbozi._Sleva, TabKmenZbozi._Doporucujeme, TabKmenZbozi._Vyprodej, TabKmenZbozi._ExckluzivneUNas, TabKmenZbozi._PouzeNaICO, TabKmenZbozi._GHS01, TabKmenZbozi._GHS02, TabKmenZbozi._GHS03, TabKmenZbozi._GHS04, TabKmenZbozi._GHS05, TabKmenZbozi._GHS06, TabKmenZbozi._GHS07, TabKmenZbozi._GHS08, TabKmenZbozi._GHS09, TabKmenZbozi._Doprava, TabKmenZbozi._Znacka, TabKmenZbozi.PocetBaleniVeVrstve, TabKmenZbozi._ProdejPoBalenich, TabKmenZbozi._SkladoveDostupnosti,TabKmenZbozi._ADR&filter=TabKmenZbozi._WebovyPriznak IN (1,2,3,7,8,9)");
+                var data = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKmenZboziDto>>($"api/v1/browses/data/{this._settings.DbName}/2?select=TabKmenZbozi.SkupZbo, TabKmenZbozi.RegCis, TabKmenZbozi.Nazev1, TabKmenZbozi.SKP, TabKmenZbozi.Poznamka, TabKmenZbozi.MJEvidence, TabKmenZbozi.SazbaDPHAktVystup, TabKmenZbozi.Hmotnost, TabKmenZbozi.Objem, TabKmenZbozi.Vyska, TabKmenZbozi.Sirka, TabKmenZbozi.Hloubka, TabKmenZbozi.DatZmeny, TabKmenZbozi.IdSortiment, TabKmenZbozi.Vyrobce, TabKmenZbozi._WebovyPriznak, TabKmenZbozi.Minimum_Odberatel, TabKmenZbozi.Minimum_Baleni_Dodavatel, TabKmenZbozi._VOCBasic, TabKmenZbozi._VOCBronze, TabKmenZbozi._VOCGold, TabKmenZbozi._VOCSilver, TabKmenZbozi._Priorita, TabKmenZbozi._CeskyVyrobek, TabKmenZbozi._Eco, TabKmenZbozi._Novinka, TabKmenZbozi._Sleva, TabKmenZbozi._Doporucujeme, TabKmenZbozi._Vyprodej, TabKmenZbozi._ExckluzivneUNas, TabKmenZbozi._PouzeNaICO, TabKmenZbozi._GHS01, TabKmenZbozi._GHS02, TabKmenZbozi._GHS03, TabKmenZbozi._GHS04, TabKmenZbozi._GHS05, TabKmenZbozi._GHS06, TabKmenZbozi._GHS07, TabKmenZbozi._GHS08, TabKmenZbozi._GHS09, TabKmenZbozi._Doprava, TabKmenZbozi._Znacka, TabKmenZbozi.PocetBaleniVeVrstve, TabKmenZbozi._ProdejPoBalenich, TabKmenZbozi._SkladoveDostupnosti,TabKmenZbozi._ADR&filter=TabKmenZbozi._WebovyPriznak IN (1,2,3,7,8,9)");
                 var result = data.Rows.Select(q => q.Row.ToEshopProduct()).ToList();
 
                 // prices
@@ -420,6 +420,27 @@ ID, _WEB
                     this._logger.LogError(ex, "Product prices composition failed");
                     throw new Exception("Product prices composition failed", ex);
                 }
+
+                //discounts
+                try
+                {
+                    var discounts = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabSozNa>>($"api/v1/browses/data/{this._settings.DbName}/46?select=TabSozNa.CenovaUroven,TabSozNa.IDKmenZbo,TabSozNa.IDSoz&filter=not TabSozNa.CenovaUroven is null");
+
+                    foreach (var discount in discounts.Rows)
+                    {
+                        var parent = result.FirstOrDefault(q => q.ID == discount.Row.IDKmenZbo);
+                        if (parent != null)
+                        {
+                            parent.Discounts.Add(new ProductDiscount() { DiscountId = discount.Row.IDSoz, PriceLevelId = discount.Row.CenovaUroven });
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    this._logger.LogError(ex, "Product discounts composition failed");
+                    throw new Exception("Product discounts composition failed", ex);
+                }
+
 
                 //add parameters
                 // first get param dictionary
@@ -521,6 +542,14 @@ ID, _WEB
                     this._logger.LogError(ex, "Relative product composition failed");
                     throw new Exception("Relative product composition failed", ex);
                 }
+
+                //alternative by param
+                /*
+varianty na základě parametru
+SELECT [nizsi],[vyssi],[Parametr],[IDParametr] FROM [HeliosTEST015].[dbo].[hvw_ANStVarianty] LEFT JOIN ANStParametryKmenovKarty ON ANStParametryKmenovKarty.ID = hvw_ANStVarianty.IDParametr
+
+
+                */
 
 
                 return Ok(result);

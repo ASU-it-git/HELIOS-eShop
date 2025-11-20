@@ -51,6 +51,9 @@ app.UseSwaggerUI();
 app.UseHttpsRedirection();
 app.MapControllers();
 
+app.Logger.LogInformation("Registered endpoints:");
+foreach (var e in app.Services.GetRequiredService<EndpointDataSource>().Endpoints)
+    app.Logger.LogInformation($"  {e.DisplayName}");
 
 app.Run();
 
