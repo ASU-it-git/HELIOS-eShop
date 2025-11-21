@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using DF.Helios.HelperAPI.Helios.DTO;
 using DF.Helios.HelperAPI.BL;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 
 namespace DF.Helios.HelperAPI.Controllers
 {
@@ -13,6 +14,7 @@ namespace DF.Helios.HelperAPI.Controllers
     /// Controller for handling customer-related operations in Helios.
     /// </summary>
     [ApiController]
+    [Authorize]
     [Route("api/[controller]")]
     public class HeliosEshopController : ControllerBase
     {

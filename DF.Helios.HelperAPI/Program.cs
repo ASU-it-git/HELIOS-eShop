@@ -1,14 +1,16 @@
 using System.Reflection;
+using System.Text;
 using DF.Helios.HelperAPI.Services;
 using DF.Helios.HelperAPI.Settings;
+using Microsoft.IdentityModel.Tokens;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
 Log.Logger = new LoggerConfiguration()
-    .MinimumLevel.Information() 
-    .Enrich.FromLogContext()   
-    .WriteTo.Console()         
+    .MinimumLevel.Information()
+    .Enrich.FromLogContext()
+    .WriteTo.Console()
     .WriteTo.File(@"C:\inetpub\wwwroot\DF.Helios.API\logs\app-.log",
                   rollingInterval: RollingInterval.Day,
                   retainedFileCountLimit: 30,
@@ -19,6 +21,23 @@ Log.Logger = new LoggerConfiguration()
 builder.Host.UseSerilog();
 
 builder.Host.UseWindowsService();
+
+var key = Encoding.UTF8.GetBytes("AsetaDF-4c23a2a9-7187-449a-8115-b87c09f16656");
+
+builder.Services.AddAuthentication("Bearer")
+    .AddJwtBearer("Bearer", options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(key),
+            ClockSkew = TimeSpan.Zero
+        };
+    });
+
+builder.Services.AddAuthorization();
 
 // builder.WebHost
 //     .UseKestrel((context, options) =>
@@ -42,7 +61,12 @@ builder.Services.AddControllers();
 
 builder.Services.AddSingleton<HeliosRestApiClientService>();
 
+
+
 var app = builder.Build();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.UseSwagger();
 app.UseSwaggerUI();
