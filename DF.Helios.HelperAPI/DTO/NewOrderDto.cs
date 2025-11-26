@@ -3,9 +3,14 @@ namespace DF.Helios.HelperAPI.DTO;
 public class NewOrderDto
 {
     /// <summary>
-    /// Customer id (TabCisOrg.ID)
+    /// Customer id (TabCisOrg.ID) if available
     /// </summary>
-    public int CustomerId { get; set; }
+    public int? CustomerId { get; set; }
+
+    /// <summary>
+    /// Simplified customer data for non registered customers
+    /// </summary>
+    public SimplifiedCustomerData? SimplifiedCustomerData {get;set;}
 
     /// <summary>
     /// List of items (id,amount) on order. Item is identified by ID (TabKmenZbozi.ID)

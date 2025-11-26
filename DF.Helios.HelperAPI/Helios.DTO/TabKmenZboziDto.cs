@@ -148,7 +148,15 @@ namespace DF.Helios.HelperAPI.Helios.DTO
 
         [JsonPropertyName("TabKmenZbozi._GaranceCeny")]
         public bool? _GaranceCeny { get; set; }
-        
+
+        [JsonPropertyName("TabKmenZbozi._StavSkladuDispoVydejSKL1")]
+        public decimal? _StavSkladuDispoVydejSKL1 { get; set; }
+
+        [JsonPropertyName("TabKmenZbozi._StavSkladuDispoVydejSKL2")]
+        public decimal? _StavSkladuDispoVydejSKL2 { get; set; }
+
+        [JsonPropertyName("TabKmenZbozi._StavSkladuDispoVydejSKL3")]
+        public decimal? _StavSkladuDispoVydejSKL3 { get; set; }
     }
 
 }

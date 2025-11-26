@@ -57,6 +57,12 @@ namespace DF.Helios.HelperAPI.DTO
         public bool _ProdejPoBalenich { get; set; }
         public int? _SkladoveDostupnosti { get; set; }
 
+        public decimal? _StavSkladuDispoVydejSKL1 { get; set; }
+
+        public decimal? _StavSkladuDispoVydejSKL2 { get; set; }
+
+        public decimal? _StavSkladuDispoVydejSKL3 { get; set; }
+
         public bool _ADR { get; set; }
         public bool? _GaranceCeny { get; set; }
 
