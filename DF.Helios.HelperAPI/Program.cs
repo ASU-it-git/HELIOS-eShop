@@ -65,6 +65,39 @@ builder.Services.AddSingleton<HeliosRestApiClientService>();
 
 var app = builder.Build();
 
+// Middleware: save raw JSON payloads for POST/PUT/PATCH so you can inspect bad requests
+app.Use(async (context, next) =>
+{
+    if (context.Request.Method == "POST" || context.Request.Method == "PUT" || context.Request.Method == "PATCH")
+    {
+        var contentType = context.Request.ContentType ?? "";
+        if (contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Request.EnableBuffering();
+            using var reader = new StreamReader(context.Request.Body, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+            var body = await reader.ReadToEndAsync();
+            context.Request.Body.Position = 0;
+
+            if (!string.IsNullOrWhiteSpace(body))
+            {
+                try
+                {
+                    var logsDir = Path.Combine(AppContext.BaseDirectory, "rawpayloads");
+                    Directory.CreateDirectory(logsDir);
+                    var file = Path.Combine(logsDir, $"{DateTime.UtcNow:yyyyMMdd_HHmmssfff}_{Guid.NewGuid()}.json");
+                    await File.WriteAllTextAsync(file, body);
+                }
+                catch
+                {
+                    // swallow - don't break pipeline for logging errors
+                }
+            }
+        }
+    }
+
+    await next();
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 
