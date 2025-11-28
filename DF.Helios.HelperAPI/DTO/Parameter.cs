@@ -21,5 +21,11 @@ namespace DF.Helios.HelperAPI.DTO
 
         public string? MJ { get; set; }
 
+        /// <summary>
+        /// Variants for Parameter
+        /// </summary>
+        public List<ProductRelation> Variants { get; set; } = new List<ProductRelation>();
+
+
     }
 }

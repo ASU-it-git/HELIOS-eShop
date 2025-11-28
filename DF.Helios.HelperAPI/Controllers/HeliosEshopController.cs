@@ -472,6 +472,19 @@ ID, _WEB
                 // now get all params
                 var allParametersRelations = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<HVW_ANStPrirazeniParametruKmenovychK>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStPrirazeniParametruKmenovychK?select=hvw_ANStPrirazeniParametruKmenovychK.IDKmenZbozi,hvw_ANStPrirazeniParametruKmenovychK.IDParametr,hvw_ANStPrirazeniParametruKmenovychK.Cislo,hvw_ANStPrirazeniParametruKmenovychK.Text,hvw_ANStPrirazeniParametruKmenovychK.MJ,hvw_ANStPrirazeniParametruKmenovychK.AnoNe");
 
+                //alternative by param
+                Dictionary<int, List<ParameterReferences_hvw_ANStVarianty>> parameterVariants = new Dictionary<int, List<ParameterReferences_hvw_ANStVarianty>>();
+                try
+                {
+                    var variantsHeliosList = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<ParameterReferences_hvw_ANStVarianty>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStVarianty?select=hvw_ANStVarianty.vyssi,hvw_ANStVarianty.nizsi,hvw_ANStVarianty.IDParametr");
+                    parameterVariants = variantsHeliosList.Rows.GroupBy(q => q.Row.ParameterId).ToDictionary(k => k.Key ?? -1, v => v.Select(q => q.Row).ToList());
+                }
+                catch (Exception ex)
+                {
+                    this._logger.LogError(ex, "Product variants by param get failed");
+                    throw new Exception("Product variants by param get failed", ex);
+                }
+
                 // asociate values to parent product
                 foreach (var productParameters in allParametersRelations.Rows.GroupBy(q => q.Row.ProductId))
                 {
@@ -490,7 +503,8 @@ ID, _WEB
                                 Name = parametersCatalog[singleParam.Row.ParametrId],
                                 ParametrId = singleParam.Row.ParametrId,
                                 ProductId = productParameters.Key,
-                                Text = singleParam.Row.Text
+                                Text = singleParam.Row.Text,
+                                Variants = parameterVariants.ContainsKey(singleParam.Row.ParametrId) ? parameterVariants[singleParam.Row.ParametrId].Select(q => new ProductRelation() { HigherVariant = q.HigherProductId, LowerVariant = q.LowerProductId }).ToList() : new List<ProductRelation>()
                             });
                         }
                         parent.Parameters = parameters;
@@ -565,13 +579,7 @@ ID, _WEB
                     throw new Exception("Relative product composition failed", ex);
                 }
 
-                //alternative by param
-                /*
-varianty na základě parametru
-SELECT [nizsi],[vyssi],[Parametr],[IDParametr] FROM [HeliosTEST015].[dbo].[hvw_ANStVarianty] LEFT JOIN ANStParametryKmenovKarty ON ANStParametryKmenovKarty.ID = hvw_ANStVarianty.IDParametr
 
-
-                */
 
 
                 return Ok(result);
