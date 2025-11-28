@@ -24,12 +24,16 @@ namespace DF.Helios.HelperAPI.BL
             Type eshopProductType = result.GetType();
             foreach (var property in payload.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
-                eshopProductType.GetProperty(property.Name)!.SetValue(result, property.GetValue(payload));
+                var prop = eshopProductType.GetProperty(property.Name);
+                if (prop != null)
+                {
+                    prop.SetValue(result, property.GetValue(payload));
+                }
             }
 
             return result;
         }
-        
+
         /// <summary>
         /// Convert Kx flags in category into numeric depth
         /// </summary>
