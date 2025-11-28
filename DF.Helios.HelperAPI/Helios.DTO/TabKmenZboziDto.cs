@@ -86,8 +86,8 @@ namespace DF.Helios.HelperAPI.Helios.DTO
         [JsonPropertyName("TabKmenZbozi._Novinka")]
         public bool? _Novinka { get; set; }
 
-        [JsonPropertyName("TabKmenZbozi._Sleva")]
-        public bool? _Sleva { get; set; }
+        // [JsonPropertyName("TabKmenZbozi._Sleva")]
+        // public bool? _Sleva { get; set; }
 
         [JsonPropertyName("TabKmenZbozi._Doporucujeme")]
         public bool? _Doporucujeme { get; set; }

@@ -248,7 +248,19 @@ ID, _WEB
         {
             try
             {
-                var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabStavSkladu>>($"api/v1/browses/data/{this._settings.DbName}/67?select=TabStavSkladu.IDKmenZbozi,TabStavSkladu.IDSklad,TabStavSkladu.Mnozstvi&filter=TabStavSkladu.IDSklad IN (100,200,300)");
+                var data = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKmenZboziDto>>($"api/v1/browses/data/{this._settings.DbName}/2?select=TabKmenZbozi._ADR,TabKmenZbozi._StavSkladuDispoVydejSKL1,TabKmenZbozi._StavSkladuDispoVydejSKL2,TabKmenZbozi._StavSkladuDispoVydejSKL3&filter=TabKmenZbozi._WebovyPriznak IN (1,2,3,7,8,9)");
+                List<StockLevelDto2> result = new List<StockLevelDto2>();
+                foreach (var rawproduct in data.Rows)
+                {
+                    result.Add(new StockLevelDto2()
+                    {
+                        ProductId = rawproduct.Row.ID,
+                        _StavSkladuDispoVydejSKL1 = rawproduct.Row._StavSkladuDispoVydejSKL1,
+                        _StavSkladuDispoVydejSKL2 = rawproduct.Row._StavSkladuDispoVydejSKL2,
+                        _StavSkladuDispoVydejSKL3 = rawproduct.Row._StavSkladuDispoVydejSKL3
+                    });
+                }
+                /*var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabStavSkladu>>($"api/v1/browses/data/{this._settings.DbName}/67?select=TabStavSkladu.IDKmenZbozi,TabStavSkladu.IDSklad,TabStavSkladu.Mnozstvi&filter=TabStavSkladu.IDSklad IN (100,200,300)");
 
                 List<StockLevelDto> result = new List<StockLevelDto>();
                 foreach (var productData in rawdata.Rows.GroupBy(q => q.Row.ProductId))
@@ -259,6 +271,7 @@ ID, _WEB
                         StockLevels = string.Join(";", productData.Select(q => $"{q.Row.WarehouseId}:{q.Row.Amount}"))
                     });
                 }
+                */
                 return Ok(result);
             }
             catch (Exception ex)
@@ -392,7 +405,7 @@ ID, _WEB
             try
             {
                 //first create very basic list of products and convert it into our dto
-                var data = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKmenZboziDto>>($"api/v1/browses/data/{this._settings.DbName}/2?select=TabKmenZbozi.SkupZbo,TabKmenZbozi._GaranceCeny, TabKmenZbozi.RegCis, TabKmenZbozi.Nazev1, TabKmenZbozi.SKP, TabKmenZbozi.Poznamka, TabKmenZbozi.MJEvidence, TabKmenZbozi.SazbaDPHAktVystup, TabKmenZbozi.Hmotnost, TabKmenZbozi.Objem, TabKmenZbozi.Vyska, TabKmenZbozi.Sirka, TabKmenZbozi.Hloubka, TabKmenZbozi.DatZmeny, TabKmenZbozi.IdSortiment, TabKmenZbozi.Vyrobce, TabKmenZbozi._WebovyPriznak, TabKmenZbozi.Minimum_Odberatel, TabKmenZbozi.Minimum_Baleni_Dodavatel, TabKmenZbozi._VOCBasic, TabKmenZbozi._VOCBronze, TabKmenZbozi._VOCGold, TabKmenZbozi._VOCSilver, TabKmenZbozi._Priorita, TabKmenZbozi._CeskyVyrobek, TabKmenZbozi._Eco, TabKmenZbozi._Novinka, TabKmenZbozi._Sleva, TabKmenZbozi._Doporucujeme, TabKmenZbozi._Vyprodej, TabKmenZbozi._ExckluzivneUNas, TabKmenZbozi._PouzeNaICO, TabKmenZbozi._GHS01, TabKmenZbozi._GHS02, TabKmenZbozi._GHS03, TabKmenZbozi._GHS04, TabKmenZbozi._GHS05, TabKmenZbozi._GHS06, TabKmenZbozi._GHS07, TabKmenZbozi._GHS08, TabKmenZbozi._GHS09, TabKmenZbozi._Doprava, TabKmenZbozi._Znacka, TabKmenZbozi.PocetBaleniVeVrstve, TabKmenZbozi._ProdejPoBalenich, TabKmenZbozi._SkladoveDostupnosti,TabKmenZbozi._ADR,TabKmenZbozi._StavSkladuDispoVydejSKL1,TabKmenZbozi._StavSkladuDispoVydejSKL2,TabKmenZbozi._StavSkladuDispoVydejSKL3&filter=TabKmenZbozi._WebovyPriznak IN (1,2,3,7,8,9)");
+                var data = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKmenZboziDto>>($"api/v1/browses/data/{this._settings.DbName}/2?select=TabKmenZbozi.SkupZbo,TabKmenZbozi._GaranceCeny, TabKmenZbozi.RegCis, TabKmenZbozi.Nazev1, TabKmenZbozi.SKP, TabKmenZbozi.Poznamka, TabKmenZbozi.MJEvidence, TabKmenZbozi.SazbaDPHAktVystup, TabKmenZbozi.Hmotnost, TabKmenZbozi.Objem, TabKmenZbozi.Vyska, TabKmenZbozi.Sirka, TabKmenZbozi.Hloubka, TabKmenZbozi.DatZmeny, TabKmenZbozi.IdSortiment, TabKmenZbozi.Vyrobce, TabKmenZbozi._WebovyPriznak, TabKmenZbozi.Minimum_Odberatel, TabKmenZbozi.Minimum_Baleni_Dodavatel, TabKmenZbozi._VOCBasic, TabKmenZbozi._VOCBronze, TabKmenZbozi._VOCGold, TabKmenZbozi._VOCSilver, TabKmenZbozi._Priorita, TabKmenZbozi._CeskyVyrobek, TabKmenZbozi._Eco, TabKmenZbozi._Novinka,TabKmenZbozi._Doporucujeme, TabKmenZbozi._Vyprodej, TabKmenZbozi._ExckluzivneUNas, TabKmenZbozi._PouzeNaICO, TabKmenZbozi._GHS01, TabKmenZbozi._GHS02, TabKmenZbozi._GHS03, TabKmenZbozi._GHS04, TabKmenZbozi._GHS05, TabKmenZbozi._GHS06, TabKmenZbozi._GHS07, TabKmenZbozi._GHS08, TabKmenZbozi._GHS09, TabKmenZbozi._Doprava, TabKmenZbozi._Znacka, TabKmenZbozi.PocetBaleniVeVrstve, TabKmenZbozi._ProdejPoBalenich, TabKmenZbozi._SkladoveDostupnosti,TabKmenZbozi._ADR&filter=TabKmenZbozi._WebovyPriznak IN (1,2,3,7,8,9)");
                 var result = data.Rows.Select(q => q.Row.ToEshopProduct()).ToList();
 
                 // prices
