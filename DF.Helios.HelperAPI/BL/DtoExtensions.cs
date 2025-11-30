@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using DF.Helios.HelperAPI.DTO;
 using DF.Helios.HelperAPI.Helios.DTO;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace DF.Helios.HelperAPI.BL
 {
@@ -49,6 +50,27 @@ namespace DF.Helios.HelperAPI.BL
             if (!string.IsNullOrWhiteSpace(categoryRawData.K5)) { result++; }
 
             return result;
+        }
+
+        /// <summary>
+        /// Get all properties with direct helios mapping
+        /// </summary>
+        /// <typeparam name="TDto">DTO container</typeparam>
+        /// <param name="dto">container object</param>
+        /// <returns>all helios names -> values found on dto</returns>
+        public static Dictionary<string, object> GetHeliosMappedProperties<TDto>(this TDto dto)
+        {
+            Dictionary<string, object> data = new Dictionary<string, object>();
+            foreach (var property in dto.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                var attribute = property.GetCustomAttribute(typeof(HeliosNameAttribute));
+                if (attribute != null)
+                {
+                    HeliosNameAttribute typedAttribute = attribute as HeliosNameAttribute;
+                    data.Add(typedAttribute.HeliosPropertyName, property.GetValue(dto));
+                }
+            }
+            return data;
         }
     }
 }

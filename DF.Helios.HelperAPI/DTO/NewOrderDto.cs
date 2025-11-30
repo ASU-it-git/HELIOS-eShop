@@ -1,3 +1,5 @@
+using DF.Helios.HelperAPI.BL;
+
 namespace DF.Helios.HelperAPI.DTO;
 
 public class NewOrderDto
@@ -5,12 +7,13 @@ public class NewOrderDto
     /// <summary>
     /// Customer id (TabCisOrg.ID) if available
     /// </summary>
+    [HeliosName("TabDosleObjH02.CisloOrg")]
     public int? CustomerId { get; set; }
 
     /// <summary>
     /// Simplified customer data for non registered customers
     /// </summary>
-    public SimplifiedCustomerData? SimplifiedCustomerData {get;set;}
+    public SimplifiedCustomerData? SimplifiedCustomerData { get; set; }
 
     /// <summary>
     /// List of items (id,amount) on order. Item is identified by ID (TabKmenZbozi.ID)
@@ -20,21 +23,25 @@ public class NewOrderDto
     /// <summary>
     /// Selected transport mode - text value
     /// </summary>
-    public string TransportTypeAsName { get; set; }
+    [HeliosName("TabDosleObjH02.IDFormaDopravy")]
+    public int TransportTypeId { get; set; }
 
     /// <summary>
     /// Selected payment mode - text value
     /// </summary>
-    public string PaymentTypeAsName { get; set; }
+    [HeliosName("TabDosleObjH02.IDFormaUhrady")]
+    public int PaymentTypeId { get; set; }
 
     /// <summary>
     /// Order id created by eshop
     /// </summary>
+    [HeliosName("TabDosleObjH02.ExterniCislo")]
     public string EshopOrderId { get; set; }
 
     /// <summary>
     /// Optional order Note
     /// </summary>
+    [HeliosName("TabDosleObjH02.VerejnaPoznamka")]
     public string? Note { get; set; }
 
     /// <summary>
@@ -46,4 +53,23 @@ public class NewOrderDto
     /// Object with invoice address - optional if not set customer address is used
     /// </summary>
     public Address? InvoicingAddress { get; set; }
+
+    /// <summary>
+    /// Accounting unit (NakladoveStredisko)
+    /// </summary>
+    [HeliosName("TabDosleObjH02.IDStredNaklad")]
+    public int Accountant { get; set; }
+
+    /// <summary>
+    /// Numbering sequence (Rada)
+    /// </summary>
+    [HeliosName("TabDosleObjH02.Rada")]
+    public int Sequence { get; set; }
+
+    /// <summary>
+    /// Warehouse ID for order fulfillment (IDSklad)
+    /// </summary>
+    [HeliosName("TabDosleObjH02.IDSklad")]
+    public int WarehouseId { get; set; }
+
 }

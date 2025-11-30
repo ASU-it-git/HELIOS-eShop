@@ -1,0 +1,12 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace DF.Helios.HelperAPI.Helios.DTO
+{
+    public class HeliosNewObjectIdDto
+    {
+        public int Id { get; set; }
+    }
+}

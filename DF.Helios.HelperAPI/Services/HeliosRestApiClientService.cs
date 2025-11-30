@@ -93,6 +93,7 @@ namespace DF.Helios.HelperAPI.Services
         /// <summary>
         /// Example method for calling a protected endpoint using Bearer token.
         /// </summary>
+        /// <param name="endpoint">url to call</param>
         public async Task<TResponse> CallProtectedApiAsync<TResponse>(string endpoint)
         {
             await EnsureHttpConnection();
@@ -100,6 +101,31 @@ namespace DF.Helios.HelperAPI.Services
             var realUrl = new Uri(_httpClient.BaseAddress, endpoint);
             this._logger.LogInformation("Calling protected API endpoint: {realUrl}", realUrl);
             var response = await _httpClient.GetAsync(endpoint);
+            this._logger.LogDebug("call done");
+
+            response.EnsureSuccessStatusCode();
+
+            return await response.Content.ReadFromJsonAsync<TResponse>();
+        }
+
+        /// <summary>
+        /// Example method for calling a protected endpoint using Bearer token - http post method.
+        /// </summary>
+        /// <param name="endpoint">url to call</param>
+        /// <param name="payload">dto to transfer</param>
+        public async Task<TResponse> PostToProtectedApiAsync<TRequest, TResponse>(string endpoint, TRequest payload)
+        {
+            await EnsureHttpConnection();
+
+            HttpResponseMessage response;
+
+            var realUrl = new Uri(_httpClient.BaseAddress, endpoint);
+            this._logger.LogInformation("Calling (http post) protected API endpoint: {realUrl}", realUrl);
+            using (StringContent payloadContent = new StringContent(System.Text.Json.JsonSerializer.Serialize(payload), new MediaTypeHeaderValue("application/json")))
+            {
+                this._logger.LogInformation($"posting:{System.Text.Json.JsonSerializer.Serialize(payload)}");
+                response = await _httpClient.PostAsync(endpoint, payloadContent);
+            }
             this._logger.LogDebug("call done");
 
             response.EnsureSuccessStatusCode();

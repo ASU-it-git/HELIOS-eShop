@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using DF.Helios.HelperAPI.BL;
 
 namespace DF.Helios.HelperAPI.DTO
 {
@@ -12,21 +13,24 @@ namespace DF.Helios.HelperAPI.DTO
     {
         /// <summary>
         /// Helios product id
-        /// </summary>
+        /// </summary>       
         public int ProductId { get; set; }
         /// <summary>
         /// Amount in basket
         /// </summary>
+        [HeliosName("TabDosleObjR02.Mnozstvi")]
         public int Amount { get; set; }
 
         /// <summary>
         /// Total line price without vat and with discount if applicable - it's not unit price
         /// </summary>
+        [HeliosName("TabDosleObjR02.PrimarniCena")]
         public decimal PriceWithoutVAT { get; set; }
 
         /// <summary>
         /// VAT rate for line item - 21,5,10,0
         /// </summary>
+        [HeliosName("TabDosleObjR02.SazbaDPH")]
         public decimal VatRate { get; set; }
 
         /// <summary>

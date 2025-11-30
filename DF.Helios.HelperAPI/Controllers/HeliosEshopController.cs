@@ -149,7 +149,7 @@ ID, _WEB
         [HttpPost("order")]
         [ProducesResponseType(typeof(int), 200)]
         [ProducesResponseType(typeof(string), 500)]
-        public IActionResult PlaceOrder([FromBody] NewOrderDto newOrder)
+        public async Task<IActionResult> PlaceOrder([FromBody] NewOrderDto newOrder)
         {
             try
             {
@@ -159,6 +159,27 @@ ID, _WEB
                 {
                     return StatusCode(400, $"Both CustomerId neighter SimplifiedCustomerData cannot be null, please provide at least one property");
                 }
+
+                // precompose line items
+                List<Dictionary<string, object>> heliosPayloadOrderLines = new List<Dictionary<string, object>>();
+                foreach (var orderItem in newOrder.Items)
+                {
+                    heliosPayloadOrderLines.Add(orderItem.GetHeliosMappedProperties());
+
+                    // add store releated product id
+                    var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabStavSkladu>>($"api/v1/browses/data/{this._settings.DbName}/965?center={newOrder.Sequence}&select=TabStavSkladu.ID&filter=TabStavSkladu.IDKmenZbozi={orderItem.ProductId}");
+                    heliosPayloadOrderLines.Last().Add("TabDosleObjR02.IDZboSklad", rawdata.Rows.First().Row.ID);
+                }
+
+                var request = new
+                {
+                    row = newOrder.GetHeliosMappedProperties(),
+                    rowDetails = new { items = new { count = heliosPayloadOrderLines.Count, rows = heliosPayloadOrderLines.Select(q => new { row = q }) } }
+                };
+
+                var resp = await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/959", request);
+
+                this._logger.LogInformation($"helios response - new order id {resp.Id}");
 
                 /*
                 Vytvoření expedičního příkazu
@@ -183,6 +204,11 @@ ID, _WEB
                 */
                 throw new Exception("Error creating item - headers");
                 return Ok(-1);
+            }
+            catch (HttpRequestException hex)
+            {
+                this._logger.LogError(hex, $"Error placing order - {hex.HttpRequestError}");
+                return StatusCode(400, $"An error occurred while placing the order\n\n{hex.ToString()}");
             }
             catch (Exception ex)
             {
