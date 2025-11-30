@@ -64,6 +64,8 @@ namespace DF.Helios.HelperAPI.Controllers
             {
                 this._logger.LogInformation($"Payload:Request:CreateCustomer:{System.Text.Json.JsonSerializer.Serialize(newCustomer, new JsonSerializerOptions() { WriteIndented = false })}");
 
+                
+
                 NewCustomerData resp = new NewCustomerData() { OrganizationId = -1 };
                 if (newCustomer.IsFirm)
                 {
@@ -202,8 +204,8 @@ ID, _WEB
                 UPDATE TabDokladyZbozi SET BlokovaniEditoru=NULL WHERE Id = ?
 
                 */
-                throw new Exception("Error creating item - headers");
-                return Ok(-1);
+
+                return Ok(resp.Id);
             }
             catch (HttpRequestException hex)
             {
