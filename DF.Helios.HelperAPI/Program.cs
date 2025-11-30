@@ -68,7 +68,7 @@ var app = builder.Build();
 // Middleware: save raw JSON payloads for POST/PUT/PATCH so you can inspect bad requests
 app.Use(async (context, next) =>
 {
-    if (context.Request.Method == "POST" || context.Request.Method == "PUT" || context.Request.Method == "PATCH")
+    if ((context.Request.Method == "POST" || context.Request.Method == "PUT" || context.Request.Method == "PATCH") && !context.Request.Path.Value.EndsWith("token"))
     {
         var contentType = context.Request.ContentType ?? "";
         if (contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
