@@ -130,6 +130,10 @@ namespace DF.Helios.HelperAPI.Controllers
                         FirmName = newOrder.SimplifiedCustomerData.FirmName,
                         LastName = newOrder.SimplifiedCustomerData.LastName,
                         FirstName = newOrder.SimplifiedCustomerData.FirstName,
+                        DIC = newOrder.SimplifiedCustomerData.DIC,
+                        IC = newOrder.SimplifiedCustomerData.IC,
+                        Phone = newOrder.SimplifiedCustomerData.Phone,
+                        Email = newOrder.SimplifiedCustomerData.Email,
                     });
                 }
 
@@ -297,7 +301,23 @@ namespace DF.Helios.HelperAPI.Controllers
         {
             try
             {
-                return Ok(new List<OrderStatus>());
+                //0=Nezahájeno\r6=Realizováno\r5=K expedici\r7=K řešení/částečně k expedici\r2=Částečně kryto\r8=Částečně kryto/k expedici\r4=Plně kryto\r1=Bez krytí\r3=K řešení/částečně realizováno
+                var orderStates = new Dictionary<int, string>
+                {
+                    { 0, "Nezahájeno" },
+                    { 6, "Realizováno" },
+                    { 5, "K expedici" },
+                    { 7, "K řešení/částečně k expedici" },
+                    { 2, "Částečně kryto" },
+                    { 8, "Částečně kryto/k expedici" },
+                    { 4, "Plně kryto" },
+                    { 1, "Bez krytí" },
+                    { 3, "K řešení/částečně realizováno" }
+                };
+
+                var resp = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDosleObjH02>>($"api/v1/browses/data/{this._settings.DbName}/959?select=TabDosleObjH02.ExterniCislo,TabDosleObjH02.StavKryti");
+
+                return Ok(resp.Rows.Select(q => new OrderStatus() { EshopOrderId = q.Row.EshopOrderId, OrderID = q.Row.OrderID, OrderStatusCode = orderStates[q.Row.OrderStatusCode] }));
             }
             catch (Exception ex)
             {
@@ -606,7 +626,7 @@ namespace DF.Helios.HelperAPI.Controllers
                     { "TabCisOrg.CenovaUroven", 103 },
                     { "TabCisOrg.ICO", newCustomer.IC??"" },
                     { "TabCisOrg.DIC", newCustomer.DIC??"" },
-                    { "TabCisOrg.Nazev", newCustomer.IsFirm? newCustomer.FirmName??"" : string.Join(" ",new string[]{newCustomer.TitleBefore??"",newCustomer.FirmName??"",newCustomer.LastName??"",newCustomer.TitleAfter??""}) },
+                    { "TabCisOrg.Nazev", newCustomer.IsFirm? newCustomer.FirmName??"" : string.Join(" ",new string[]{newCustomer.TitleBefore??"",newCustomer.FirstName??"",newCustomer.LastName??"",newCustomer.TitleAfter??""}) },
                     { "TabCisOrg.Misto", newCustomer.BillingAddress.City },
                     { "TabCisOrg.Ulice", newCustomer.BillingAddress.Street},
                     { "TabCisOrg.PopCislo", newCustomer.BillingAddress.BuildingNumber },
