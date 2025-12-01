@@ -58,58 +58,16 @@ namespace DF.Helios.HelperAPI.Controllers
         [HttpPost("customer")]
         [ProducesResponseType(typeof(NewCustomerData), 200)]
         [ProducesResponseType(typeof(string), 500)]
-        public IActionResult CreateCustomer([FromBody] NewCustomerDto newCustomer)
+        public async Task<IActionResult> CreateCustomer([FromBody] NewCustomerDto newCustomer)
         {
             try
             {
                 this._logger.LogInformation($"Payload:Request:CreateCustomer:{System.Text.Json.JsonSerializer.Serialize(newCustomer, new JsonSerializerOptions() { WriteIndented = false })}");
 
-                
 
-                NewCustomerData resp = new NewCustomerData() { OrganizationId = -1 };
-                if (newCustomer.IsFirm)
-                {
-                    /*
-{
-  "row": {
-    "TabCisOrg._WEB": true,
-    "TabCisOrg.Fakturacni": true,
-    "TabCisOrg.CenovaUroven": 103,
-    "TabCisOrg.ICO": "75412209",
-    "TabCisOrg.DIC": "CZ8309153578",
-    "TabCisOrg.Nazev":"Mgr. Jindřich Březina",
-    "TabCisOrg.Místo":"Zlín-Kudlov",
-    "TabCisOrg.Ulice":"Výšina",
-    "TabCisOrg.PopCislo":"650",
-    "TabCisOrg.PSC":"76001",    
-    "TabCisOrg.JeOdberatel":true,    
-  }
-}
+                var id = await this.CreateContact(newCustomer);
 
-{
-    "id": 15215,
-    "rowVersion": "000000000D4A57FF"
-}
-
-INSERT INTO [TabCisOrg]
-MU, ICO, DIC, Nazev, Jmeno, Prijmeni, Místo, Ulice, PopCislo, OrCislo, PSC , IdZeme, JeOdberatel
-
-INSERT INTO [TabCisOrg_EXT]
-ID, _WEB
-
-                    */
-                    //create organization
-
-                    //create contact
-
-                    //
-                }
-                else
-                {
-
-                }
-
-                return Ok(resp);
+                return Ok(id);
             }
             catch (Exception ex)
             {
@@ -162,8 +120,21 @@ ID, _WEB
                     return StatusCode(400, $"Both CustomerId neighter SimplifiedCustomerData cannot be null, please provide at least one property");
                 }
 
+                //if no customer reference create one
+                if (newOrder.SimplifiedCustomerData != null)
+                {
+                    newOrder.CustomerId = await this.CreateContact(new NewCustomerDto()
+                    {
+                        BillingAddress = newOrder.InvoicingAddress,
+                        ShippingAddress = newOrder.ShippingAddress,
+                        FirmName = newOrder.SimplifiedCustomerData.FirmName,
+                        LastName = newOrder.SimplifiedCustomerData.LastName,
+                        FirstName = newOrder.SimplifiedCustomerData.FirstName,
+                    });
+                }
+
                 // precompose line items
-                List<Dictionary<string, object>> heliosPayloadOrderLines = new List<Dictionary<string, object>>();
+                List<Dictionary<string, object>> heliosPayloadOrderLines = [];
                 foreach (var orderItem in newOrder.Items)
                 {
                     heliosPayloadOrderLines.Add(orderItem.GetHeliosMappedProperties());
@@ -277,7 +248,7 @@ ID, _WEB
             try
             {
                 var data = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKmenZboziDto>>($"api/v1/browses/data/{this._settings.DbName}/2?select=TabKmenZbozi._ADR,TabKmenZbozi._StavSkladuDispoVydejSKL1,TabKmenZbozi._StavSkladuDispoVydejSKL2,TabKmenZbozi._StavSkladuDispoVydejSKL3&filter=TabKmenZbozi._WebovyPriznak IN (1,2,3,7,8,9)");
-                List<StockLevelDto2> result = new List<StockLevelDto2>();
+                List<StockLevelDto2> result = [];
                 foreach (var rawproduct in data.Rows)
                 {
                     result.Add(new StockLevelDto2()
@@ -354,7 +325,7 @@ ID, _WEB
             {
                 var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabSortiment>>($"api/v1/browses/data/{this._settings.DbName}/776?select=TabSortiment.IDNadrazene,TabSortiment.K1,TabSortiment.K2,TabSortiment.K3,TabSortiment.K4,TabSortiment.K5,TabSortiment.Nazev&filter=TabSortiment.Nazev NOT LIKE 'X %'");
 
-                List<Category> result = new List<Category>();
+                List<Category> result = [];
                 foreach (var toplevel in rawdata.Rows.Where(q => q.Row.ParentId == null))
                 {
                     Category parent = new Category()
@@ -367,7 +338,7 @@ ID, _WEB
                         K4 = toplevel.Row.K4,
                         K5 = toplevel.Row.K5,
                         Name = toplevel.Row.Name,
-                        Subcategories = new List<Category>()
+                        Subcategories = []
                     };
 
                     parent.Subcategories = this.GetDirectChilderns(toplevel.Row.ID, ref rawdata);
@@ -392,7 +363,7 @@ ID, _WEB
         /// <returns>all child categories and its childerns</returns>
         private List<Category> GetDirectChilderns(int myId, ref HeliosListResponseDto<TabSortiment> rawData)
         {
-            List<Category> result = new List<Category>();
+            List<Category> result = [];
             foreach (var toplevel in rawData.Rows.Where(q => q.Row.ParentId == myId))
             {
                 Category parent = new Category()
@@ -406,7 +377,7 @@ ID, _WEB
                     K5 = toplevel.Row.K5,
                     Name = toplevel.Row.Name,
                     ParentCategoryID = myId,
-                    Subcategories = new List<Category>()
+                    Subcategories = []
                 };
 
                 parent.Subcategories = this.GetDirectChilderns(toplevel.Row.ID, ref rawData);
@@ -449,7 +420,7 @@ ID, _WEB
                         if (parent != null)
                         {
                             // we have reference to product of interest - other can be ignored
-                            List<PriceDto> prices = new List<PriceDto>();
+                            List<PriceDto> prices = [];
                             foreach (var singlePrice in productPrices)
                             {
                                 prices.Add(new PriceDto()
@@ -501,7 +472,7 @@ ID, _WEB
                 var allParametersRelations = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<HVW_ANStPrirazeniParametruKmenovychK>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStPrirazeniParametruKmenovychK?select=hvw_ANStPrirazeniParametruKmenovychK.IDKmenZbozi,hvw_ANStPrirazeniParametruKmenovychK.IDParametr,hvw_ANStPrirazeniParametruKmenovychK.Cislo,hvw_ANStPrirazeniParametruKmenovychK.Text,hvw_ANStPrirazeniParametruKmenovychK.MJ,hvw_ANStPrirazeniParametruKmenovychK.AnoNe");
 
                 //alternative by param
-                Dictionary<int, List<ParameterReferences_hvw_ANStVarianty>> parameterVariants = new Dictionary<int, List<ParameterReferences_hvw_ANStVarianty>>();
+                Dictionary<int, List<ParameterReferences_hvw_ANStVarianty>> parameterVariants = [];
                 try
                 {
                     var variantsHeliosList = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<ParameterReferences_hvw_ANStVarianty>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStVarianty?select=hvw_ANStVarianty.vyssi,hvw_ANStVarianty.nizsi,hvw_ANStVarianty.IDParametr");
@@ -520,7 +491,7 @@ ID, _WEB
                     if (parent != null)
                     {
                         // we have reference to product of interest - other can be ignored
-                        List<Parameter> parameters = new List<Parameter>();
+                        List<Parameter> parameters = [];
                         foreach (var singleParam in productParameters)
                         {
                             parameters.Add(new Parameter()
@@ -532,7 +503,7 @@ ID, _WEB
                                 ParametrId = singleParam.Row.ParametrId,
                                 ProductId = productParameters.Key,
                                 Text = singleParam.Row.Text,
-                                Variants = parameterVariants.ContainsKey(singleParam.Row.ParametrId) ? parameterVariants[singleParam.Row.ParametrId].Select(q => new ProductRelation() { HigherVariant = q.HigherProductId, LowerVariant = q.LowerProductId }).ToList() : new List<ProductRelation>()
+                                Variants = parameterVariants.ContainsKey(singleParam.Row.ParametrId) ? parameterVariants[singleParam.Row.ParametrId].Select(q => new ProductRelation() { HigherVariant = q.HigherProductId, LowerVariant = q.LowerProductId }).ToList() : []
                             });
                         }
                         parent.Parameters = parameters;
@@ -618,5 +589,122 @@ ID, _WEB
                 return StatusCode(500, $"An error occurred while retrieving the catalog\n\n{ex.ToString()}");
             }
         }
+
+        /// <summary>
+        /// Method for creating contact - it us utilised by create order and create customer
+        /// </summary>
+        /// <param name="newCustomer">DTO object with customer data</param>
+        /// <returns>id of master organization unit</returns>
+        private async Task<int> CreateContact(NewCustomerDto newCustomer)
+        {
+            Dictionary<string, object> newOrgPayload = new Dictionary<string, object>
+                {
+                    { "TabCisOrg.PravniForma", newCustomer.IsFirm?0:1 },
+                    { "TabCisOrg._WEB", true },
+                    { "TabCisOrg.Fakturacni", true },
+                    { "TabCisOrg.Prijemce", newCustomer.ShippingAddress == null },
+                    { "TabCisOrg.CenovaUroven", 103 },
+                    { "TabCisOrg.ICO", newCustomer.IC??"" },
+                    { "TabCisOrg.DIC", newCustomer.DIC??"" },
+                    { "TabCisOrg.Nazev", newCustomer.IsFirm? newCustomer.FirmName??"" : string.Join(" ",new string[]{newCustomer.TitleBefore??"",newCustomer.FirmName??"",newCustomer.LastName??"",newCustomer.TitleAfter??""}) },
+                    { "TabCisOrg.Misto", newCustomer.BillingAddress.City },
+                    { "TabCisOrg.Ulice", newCustomer.BillingAddress.Street},
+                    { "TabCisOrg.PopCislo", newCustomer.BillingAddress.BuildingNumber },
+                    { "TabCisOrg.PSC", newCustomer.BillingAddress.ZIP },
+                    { "TabCisOrg.JeOdberatel", true },
+                    { "TabCisOrg.Poznamka", newCustomer.Note }
+                };
+            var request = new
+            {
+                row = newOrgPayload
+            };
+            var newMasterOrg = await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/1", request);
+
+            if (newCustomer.ShippingAddress != null)
+            {
+                Dictionary<string, object> newDeliveryOrgPayload = new Dictionary<string, object>
+                {
+                    { "TabCisOrg.PravniForma", newCustomer.IsFirm?0:1 },
+                    { "TabCisOrg._WEB", true },
+                    { "TabCisOrg.NadrizenaOrg", newMasterOrg.Id },
+                    { "TabCisOrg.Fakturacni", false },
+                    { "TabCisOrg.Prijemce", true },
+                    { "TabCisOrg.CenovaUroven", 103 },
+                    { "TabCisOrg.Nazev", newCustomer.IsFirm? newCustomer.FirmName??"" : string.Join(" ",new string[]{newCustomer.TitleBefore??"",newCustomer.FirstName??"",newCustomer.LastName??"",newCustomer.TitleAfter??""}) },
+                    { "TabCisOrg.Misto", newCustomer.ShippingAddress.City },
+                    { "TabCisOrg.Ulice", newCustomer.ShippingAddress.Street},
+                    { "TabCisOrg.PopCislo", newCustomer.ShippingAddress.BuildingNumber },
+                    { "TabCisOrg.PSC", newCustomer.ShippingAddress.ZIP },
+                    { "TabCisOrg.JeOdberatel", true },
+                    { "TabCisOrg.Poznamka", newCustomer.Note }
+                };
+                request = new
+                {
+                    row = newDeliveryOrgPayload
+                };
+                await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/1", request);
+            }
+
+            // now preparea contact person if contact not firm
+            if (newCustomer.IsFirm)
+            {
+                Dictionary<string, object> newDeliveryOrgPayload = new Dictionary<string, object>();
+
+            }
+
+            // setup phone and mail, login
+            if (!string.IsNullOrWhiteSpace(newCustomer.Email))
+            {
+                Dictionary<string, object> newDeliveryOrgPayload = new Dictionary<string, object>()
+                    {
+                        {"TabKontakty.IDOrg",newMasterOrg.Id},
+                        {"TabKontakty.Spojeni",newCustomer.Email},
+                        {"TabKontakty.Druh",6}
+                    };
+                request = new
+                {
+                    row = newDeliveryOrgPayload
+                };
+                await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/116", request);
+
+            }
+
+            if (!string.IsNullOrWhiteSpace(newCustomer.Phone))
+            {
+                Dictionary<string, object> newDeliveryOrgPayload = new Dictionary<string, object>()
+                    {
+                        {"TabKontakty.IDOrg",newMasterOrg.Id},
+                        {"TabKontakty.Spojeni",newCustomer.Phone},
+                        {"TabKontakty.Druh",2}
+                    };
+                request = new
+                {
+                    row = newDeliveryOrgPayload
+                };
+                await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/116", request);
+
+            }
+
+            if (!string.IsNullOrWhiteSpace(newCustomer.LoginEmail))
+            {
+                Dictionary<string, object> newDeliveryOrgPayload = new Dictionary<string, object>()
+                    {
+                        {"TabKontakty.IDOrg",newMasterOrg.Id},
+                        {"TabKontakty.Spojeni",newCustomer.LoginEmail},
+                        {"TabKontakty.Druh",5},
+                        {"TabKontakty.Popis","eshop login"}
+
+                    };
+                request = new
+                {
+                    row = newDeliveryOrgPayload
+                };
+                await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/116", request);
+
+            }
+
+            return newMasterOrg.Id;
+        }
     }
+
 }
