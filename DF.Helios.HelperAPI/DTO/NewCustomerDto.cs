@@ -12,8 +12,7 @@ namespace DF.Helios.HelperAPI.DTO
     {
         public bool IsFirm { get; set; }
         public Address BillingAddress { get; set; }
-        public Address? ShippingAddress { get; set; }
-
+       
         public string? Phone { get; set; }
         public string? Email { get; set; }
 

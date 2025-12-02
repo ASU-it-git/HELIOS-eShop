@@ -64,8 +64,7 @@ namespace DF.Helios.HelperAPI.Controllers
             {
                 this._logger.LogInformation($"Payload:Request:CreateCustomer:{System.Text.Json.JsonSerializer.Serialize(newCustomer, new JsonSerializerOptions() { WriteIndented = false })}");
 
-
-                var id = await this.CreateContact(newCustomer);
+                var id = await this.CreateContact(newCustomer, true, true, null);
 
                 return Ok(id);
             }
@@ -125,8 +124,8 @@ namespace DF.Helios.HelperAPI.Controllers
                 {
                     newOrder.CustomerId = await this.CreateContact(new NewCustomerDto()
                     {
-                        BillingAddress = newOrder.InvoicingAddress,
-                        ShippingAddress = newOrder.ShippingAddress,
+                        BillingAddress = newOrder.ShippingAddress,
+                        IsFirm = !string.IsNullOrWhiteSpace(newOrder.SimplifiedCustomerData.FirmName),
                         FirmName = newOrder.SimplifiedCustomerData.FirmName,
                         LastName = newOrder.SimplifiedCustomerData.LastName,
                         FirstName = newOrder.SimplifiedCustomerData.FirstName,
@@ -134,7 +133,7 @@ namespace DF.Helios.HelperAPI.Controllers
                         IC = newOrder.SimplifiedCustomerData.IC,
                         Phone = newOrder.SimplifiedCustomerData.Phone,
                         Email = newOrder.SimplifiedCustomerData.Email,
-                    });
+                    }, newOrder.CustomerId == null, true, newOrder.CustomerId);
                 }
 
                 // precompose line items
@@ -144,8 +143,8 @@ namespace DF.Helios.HelperAPI.Controllers
                     heliosPayloadOrderLines.Add(orderItem.GetHeliosMappedProperties());
 
                     // add store releated product id
-                    var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabStavSkladu>>($"api/v1/browses/data/{this._settings.DbName}/965?center={newOrder.Sequence}&select=TabStavSkladu.ID&filter=TabStavSkladu.IDKmenZbozi={orderItem.ProductId}");
-                    heliosPayloadOrderLines.Last().Add("TabDosleObjR02.IDZboSklad", rawdata.Rows.First().Row.ID);
+                    var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabStavSkladu>>($"api/v1/browses/data/{this._settings.DbName}/965?center={newOrder.Accountant}&select=TabStavSkladu.ID&filter=TabStavSkladu.IDKmenZbozi={orderItem.ProductId}");
+                    heliosPayloadOrderLines.Last().Add("TabPohybyZbozi.IDZboSklad", rawdata.Rows.First().Row.ID);
                 }
 
                 var request = new
@@ -154,7 +153,7 @@ namespace DF.Helios.HelperAPI.Controllers
                     rowDetails = new { items = new { count = heliosPayloadOrderLines.Count, rows = heliosPayloadOrderLines.Select(q => new { row = q }) } }
                 };
 
-                var resp = await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/959", request);
+                var resp = await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/25", request);
 
                 this._logger.LogInformation($"helios response - new order id {resp.Id}");
 
@@ -615,14 +614,14 @@ namespace DF.Helios.HelperAPI.Controllers
         /// </summary>
         /// <param name="newCustomer">DTO object with customer data</param>
         /// <returns>id of master organization unit</returns>
-        private async Task<int> CreateContact(NewCustomerDto newCustomer)
+        private async Task<int> CreateContact(NewCustomerDto newCustomer, bool isInvoicing, bool isDelivery, int? parentOrgId = null)
         {
             Dictionary<string, object> newOrgPayload = new Dictionary<string, object>
                 {
                     { "TabCisOrg.PravniForma", newCustomer.IsFirm?0:1 },
                     { "TabCisOrg._WEB", true },
-                    { "TabCisOrg.Fakturacni", true },
-                    { "TabCisOrg.Prijemce", newCustomer.ShippingAddress == null },
+                    { "TabCisOrg.Fakturacni", isInvoicing },
+                    { "TabCisOrg.Prijemce", isDelivery },
                     { "TabCisOrg.CenovaUroven", 103 },
                     { "TabCisOrg.ICO", newCustomer.IC??"" },
                     { "TabCisOrg.DIC", newCustomer.DIC??"" },
@@ -634,43 +633,17 @@ namespace DF.Helios.HelperAPI.Controllers
                     { "TabCisOrg.JeOdberatel", true },
                     { "TabCisOrg.Poznamka", newCustomer.Note }
                 };
+
+            if (parentOrgId != null)
+            {
+                newOrgPayload.Add("TabCisOrg.NadrizenaOrg", parentOrgId);
+            }
+
             var request = new
             {
                 row = newOrgPayload
             };
             var newMasterOrg = await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/1", request);
-
-            if (newCustomer.ShippingAddress != null)
-            {
-                Dictionary<string, object> newDeliveryOrgPayload = new Dictionary<string, object>
-                {
-                    { "TabCisOrg.PravniForma", newCustomer.IsFirm?0:1 },
-                    { "TabCisOrg._WEB", true },
-                    { "TabCisOrg.NadrizenaOrg", newMasterOrg.Id },
-                    { "TabCisOrg.Fakturacni", false },
-                    { "TabCisOrg.Prijemce", true },
-                    { "TabCisOrg.CenovaUroven", 103 },
-                    { "TabCisOrg.Nazev", newCustomer.IsFirm? newCustomer.FirmName??"" : string.Join(" ",new string[]{newCustomer.TitleBefore??"",newCustomer.FirstName??"",newCustomer.LastName??"",newCustomer.TitleAfter??""}) },
-                    { "TabCisOrg.Misto", newCustomer.ShippingAddress.City },
-                    { "TabCisOrg.Ulice", newCustomer.ShippingAddress.Street},
-                    { "TabCisOrg.PopCislo", newCustomer.ShippingAddress.BuildingNumber },
-                    { "TabCisOrg.PSC", newCustomer.ShippingAddress.ZIP },
-                    { "TabCisOrg.JeOdberatel", true },
-                    { "TabCisOrg.Poznamka", newCustomer.Note }
-                };
-                request = new
-                {
-                    row = newDeliveryOrgPayload
-                };
-                await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/1", request);
-            }
-
-            // now preparea contact person if contact not firm
-            if (newCustomer.IsFirm)
-            {
-                Dictionary<string, object> newDeliveryOrgPayload = new Dictionary<string, object>();
-
-            }
 
             // setup phone and mail, login
             if (!string.IsNullOrWhiteSpace(newCustomer.Email))
@@ -723,7 +696,10 @@ namespace DF.Helios.HelperAPI.Controllers
 
             }
 
-            return newMasterOrg.Id;
+            //get cislo
+            var data = await this._heliosService.CallProtectedApiAsync<HeliosListRowResponseDto<TabCisOrg>>($"api/v1/browses/data/{this._settings.DbName}/1/{newMasterOrg.Id}?select=TabCisOrg.CisloOrg");
+
+            return data.Row.OrgId!.Value;
         }
     }
 
