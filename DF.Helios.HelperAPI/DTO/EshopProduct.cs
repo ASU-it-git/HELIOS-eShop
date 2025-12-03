@@ -57,6 +57,14 @@ namespace DF.Helios.HelperAPI.DTO
         public bool _ProdejPoBalenich { get; set; }
         public int? _SkladoveDostupnosti { get; set; }
 
+        public bool? _TermSlevaSilver { get; set; }
+
+        public bool? _TermSlevaGold { get; set; }
+
+        public bool? _TermSlevaBronze { get; set; }
+
+        public bool? _TermSlevaBasic { get; set; }
+
 
 
         public bool _ADR { get; set; }

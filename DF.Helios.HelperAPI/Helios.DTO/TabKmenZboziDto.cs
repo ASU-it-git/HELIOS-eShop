@@ -157,6 +157,19 @@ namespace DF.Helios.HelperAPI.Helios.DTO
 
         [JsonPropertyName("TabKmenZbozi._StavSkladuDispoVydejSKL3")]
         public decimal? _StavSkladuDispoVydejSKL3 { get; set; }
+
+        [JsonPropertyName("TabKmenZbozi._TermSlevaSilver")]
+        public bool? _TermSlevaSilver { get; set; }
+
+        [JsonPropertyName("TabKmenZbozi._TermSlevaGold")]
+        public bool? _TermSlevaGold { get; set; }
+
+        [JsonPropertyName("TabKmenZbozi._TermSlevaBronze")]
+        public bool? _TermSlevaBronze { get; set; }
+
+        [JsonPropertyName("TabKmenZbozi._TermSlevaBasic")]
+        public bool? _TermSlevaBasic { get; set; }
+
     }
 
 }
