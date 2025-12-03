@@ -570,7 +570,7 @@ namespace DF.Helios.HelperAPI.Controllers
                 //now add related - download all and reference by id in all used products
                 try
                 {
-                    var relatedHeliosList = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<ProductReferencesHigherLower_hvw_ANStPribuzneProdukty>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStSouvisejiciProdukty?select=hvw_ANStSouvisejiciProdukty.vyssi,hvw_ANStSouvisejiciProdukty.nizsi");
+                    var relatedHeliosList = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<ProductReferencesHigherLower_hvw_ANStSouvisejiciProdukty>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStSouvisejiciProdukty?select=hvw_ANStSouvisejiciProdukty.vyssi,hvw_ANStSouvisejiciProdukty.nizsi");
                     foreach (var relativeItem in relatedHeliosList.Rows)
                     {
                         var parent = result.FirstOrDefault(q => q.ID == relativeItem.Row.HigherProductId);
