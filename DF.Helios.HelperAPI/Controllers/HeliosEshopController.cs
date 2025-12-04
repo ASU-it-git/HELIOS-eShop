@@ -444,7 +444,7 @@ namespace DF.Helios.HelperAPI.Controllers
                             {
                                 prices.Add(new PriceDto()
                                 {
-                                    ID = singlePrice.Row.ID,
+                                    ID = priceLevels.Rows.First(q => q.Row.PriceLevelID == singlePrice.Row.PriceLevelId).Row.ID,
                                     PriceCZK = singlePrice.Row.PriceCZK,
                                     PriceWithoutVAT = singlePrice.Row.VatInfo,
                                     PriceLevelID = singlePrice.Row.PriceLevelId,
