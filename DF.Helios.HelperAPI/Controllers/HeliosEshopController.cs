@@ -49,6 +49,13 @@ namespace DF.Helios.HelperAPI.Controllers
             return Ok(new { echoedValue = input });
         }
 
+        [HttpGet("list-dir")]
+        [ProducesResponseType(typeof(List<string>), 200)]
+        public IActionResult ListTransferDirectory()
+        {
+            return Ok(Directory.GetFiles(this._settings.FileBaseUnc).Select(q => Path.GetFileName(q)).ToList());
+        }
+
         /// <summary>
         /// Create customer (organization with contact or self-contatct org for non business users) in helios
         /// </summary>
@@ -421,7 +428,7 @@ namespace DF.Helios.HelperAPI.Controllers
         public async Task<IActionResult> GetCatalog()
         {
             try
-            {                
+            {
                 //first create very basic list of products and convert it into our dto
                 var data = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKmenZboziDto>>($"api/v1/browses/data/{this._settings.DbName}/2?select=TabKmenZbozi.SkupZbo,TabKmenZbozi._GaranceCeny, TabKmenZbozi.RegCis, TabKmenZbozi.Nazev1, TabKmenZbozi.SKP, TabKmenZbozi.Poznamka, TabKmenZbozi.MJEvidence, TabKmenZbozi.SazbaDPHAktVystup, TabKmenZbozi.Hmotnost, TabKmenZbozi.Objem, TabKmenZbozi.Vyska, TabKmenZbozi.Sirka, TabKmenZbozi.Hloubka, TabKmenZbozi.DatZmeny, TabKmenZbozi.IdSortiment, TabKmenZbozi.Vyrobce, TabKmenZbozi._WebovyPriznak, TabKmenZbozi.Minimum_Odberatel, TabKmenZbozi.Minimum_Baleni_Dodavatel, TabKmenZbozi._VOCBasic, TabKmenZbozi._VOCBronze, TabKmenZbozi._VOCGold, TabKmenZbozi._VOCSilver, TabKmenZbozi._Priorita, TabKmenZbozi._CeskyVyrobek, TabKmenZbozi._Eco, TabKmenZbozi._Novinka,TabKmenZbozi._Doporucujeme, TabKmenZbozi._Vyprodej, TabKmenZbozi._ExckluzivneUNas, TabKmenZbozi._PouzeNaICO, TabKmenZbozi._GHS01, TabKmenZbozi._GHS02, TabKmenZbozi._GHS03, TabKmenZbozi._GHS04, TabKmenZbozi._GHS05, TabKmenZbozi._GHS06, TabKmenZbozi._GHS07, TabKmenZbozi._GHS08, TabKmenZbozi._GHS09, TabKmenZbozi._Doprava, TabKmenZbozi._Znacka, TabKmenZbozi.PocetBaleniVeVrstve, TabKmenZbozi._ProdejPoBalenich, TabKmenZbozi._SkladoveDostupnosti,TabKmenZbozi._ADR,TabKmenZbozi._TermSlevaSilver,TabKmenZbozi._TermSlevaGold,TabKmenZbozi._TermSlevaBronze,TabKmenZbozi._TermSlevaBasic&filter=TabKmenZbozi._WebovyPriznak IN (1,2,3,7,8,9)");
                 var result = data.Rows.Select(q => q.Row.ToEshopProduct()).ToList();
