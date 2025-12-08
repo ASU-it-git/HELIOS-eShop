@@ -12,5 +12,10 @@ namespace DF.Helios.HelperAPI.DTO
         public decimal PriceLevelID { get; set; }
         public int ID { get; set; }
         public string PriceLevelName { get; set; }
+
+        /// <summary>
+        /// Temporary discounts for product
+        /// </summary>
+        public List<TemporaryPricesDto> TemporaryPrices { get; set; } = new List<TemporaryPricesDto>();
     }
 }

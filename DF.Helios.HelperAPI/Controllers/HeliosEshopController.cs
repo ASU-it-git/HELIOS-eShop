@@ -49,6 +49,10 @@ namespace DF.Helios.HelperAPI.Controllers
             return Ok(new { echoedValue = input });
         }
 
+        /// <summary>
+        /// Test endpoint to list-out all files in invoices shared directory
+        /// </summary>
+        /// <returns>list of filenames in dir</returns>
         [HttpGet("list-dir")]
         [ProducesResponseType(typeof(List<string>), 200)]
         public IActionResult ListTransferDirectory()
@@ -332,6 +336,60 @@ namespace DF.Helios.HelperAPI.Controllers
             }
         }
 
+
+        /// <summary>
+        /// Get all order statuses - requested orders are identified by its eshop number
+        /// </summary>
+        /// <param name="eshopOrdersIds">list of order ids to get their status</param>
+        /// <returns>Dictionary of eshop id:status</returns>
+        /// <response code="200">Returns Dictionary of eshop id:status</response>
+        /// <response code="500">If there was an error retrieving order states</response>
+        [HttpPost("request-order-states")]
+        [ProducesResponseType(typeof(List<OrderStatus>), 200)]
+        [ProducesResponseType(typeof(string), 500)]
+        public async Task<IActionResult> RequestOrderStates([FromBody] List<string> eshopOrdersIds)
+        {
+            if (eshopOrdersIds == null || eshopOrdersIds.Count == 0)
+            {
+                return Ok(new OrderStatus[0].ToList());
+            }
+
+            // todo iterate and read states
+            /*
+            Stav Vyřizuje se nastaví po naimportování do helios.
+            Vyřízená= byla realizována výdejka
+            Bude expedováno = zítra budeme expedovat (automatická notifikace podle pole Termín dodávky TerminDodavkyVydej, který vyplňuje sklad)
+            Storno= došlo ke stornování objednávky na e-shopu – je nutné převést do Helios do proměnných info o stornu (viz příloha)
+                Popis dodávky	PopisDodavky	testové pole - prázdné, když vzniká EP	sem přenést info STORNOVÁNO/NEZAPLACENO či STORNOVÁNO/ZAPLACENO z e-shopu
+            */
+
+            return Ok(eshopOrdersIds.ToDictionary(k => k, v => "ONF"));
+        }
+
+        /*
+        /// <summary>
+        /// Do order storno on helios side
+        /// </summary>
+        /// <param name="eshopOrderId">eshop order id</param>
+        /// <param name="wasPaid">true if order was already paid, false otherwise</param>
+        /// <returns>http 200 when operation succeed, http 500 otherwise</returns>
+        [HttpPut("order-storno")]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(typeof(string), 500)]
+        public async Task<IActionResult> StornoOrder([FromBody] string eshopOrderId, [FromBody] bool wasPaid)
+        {
+            try
+            {
+                return StatusCode(500, $"Order storno for {eshopOrderId} failed - not implemented yet");
+                //return Ok();
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, $"Order storno for {eshopOrderId} failed - {ex.Message}");
+                return StatusCode(500, $"Order storno for {eshopOrderId} failed - {ex.Message}");
+            }
+        }*/
+
         /// <summary>
         /// Get category tree
         /// </summary>
@@ -440,6 +498,31 @@ namespace DF.Helios.HelperAPI.Controllers
                     var priceLevels = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabCisNC>>($"api/v1/browses/data/{this._settings.DbName}/51?select=TabCisNC.Nazev,TabCisNC.CenovaUroven");
                     var heliosPrices = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabNC>>($"api/v1/browses/data/{this._settings.DbName}/50?select=TabNC.CenovaUroven,TabNC.IDKmenZbozi,TabNC.CenaKC,TabNC.BezDPH&filter=TabNC.CenovaUroven NOT IN (100,101,102,103)");
 
+                    //temporary discounts
+                    List<TemporaryPricesDto> tempDiscounts = new List<TemporaryPricesDto>();
+                    var temporaryDiscountsDefinitions = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabTerminSlevy>>($"api/v1/browses/data/{this._settings.DbName}/610?select=TabTerminSlevy.UpravaCeny&filter=TabTerminSlevy.PlatnaCena=1");
+                    if (temporaryDiscountsDefinitions != null && temporaryDiscountsDefinitions.Count > 0)
+                    {
+                        var temporaryDiscountsAssingments = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabNCTermin>>($"api/v1/browses/data/{this._settings.DbName}/hvw_TabNCTermin?select=hvw_TabNCTermin.IDNC,hvw_TabNCTermin.IDTS&filter=hvw_TabNCTermin.IDTS IN ({string.Join(",", temporaryDiscountsDefinitions.Rows.Select(q => q.Row.ID))})");
+                        if (temporaryDiscountsAssingments.Rows != null && temporaryDiscountsAssingments.Rows.Count > 0)
+                        {
+                            foreach (var assignment in temporaryDiscountsAssingments.Rows)
+                            {
+                                var discountValue = temporaryDiscountsDefinitions.Rows.FirstOrDefault(q => q.Row.ID == assignment.Row.DiscountDefinitionId);
+                                if (discountValue != null)
+                                {
+                                    tempDiscounts.Add(new TemporaryPricesDto()
+                                    {
+                                        Discount = discountValue.Row.DiscountPercent,
+                                        PriceLevelId = assignment.Row.PriceLevelId
+                                    });
+                                }
+                            }
+                        }
+                    }
+
+                    this._logger.LogInformation($"PriceLevels:{System.Text.Json.JsonSerializer.Serialize(tempDiscounts)}");
+
                     foreach (var productPrices in heliosPrices.Rows.GroupBy(q => q.Row.ProductBaseId))
                     {
                         var parent = result.FirstOrDefault(q => q.ID == productPrices.Key);
@@ -455,10 +538,12 @@ namespace DF.Helios.HelperAPI.Controllers
                                     PriceCZK = singlePrice.Row.PriceCZK,
                                     PriceWithoutVAT = singlePrice.Row.VatInfo,
                                     PriceLevelID = singlePrice.Row.PriceLevelId,
-                                    PriceLevelName = priceLevels.Rows.First(q => q.Row.PriceLevelID == singlePrice.Row.PriceLevelId).Row.PriceLevelName
+                                    PriceLevelName = priceLevels.Rows.First(q => q.Row.PriceLevelID == singlePrice.Row.PriceLevelId).Row.PriceLevelName,
+                                    TemporaryPrices = tempDiscounts.Where(q => q.PriceLevelId == singlePrice.Row.ID).ToList()
                                 });
                             }
                             parent.Prices = prices;
+
                         }
                     }
                 }
