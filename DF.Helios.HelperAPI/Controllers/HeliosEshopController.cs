@@ -366,29 +366,29 @@ namespace DF.Helios.HelperAPI.Controllers
             return Ok(eshopOrdersIds.ToDictionary(k => k, v => "ONF"));
         }
 
-        /*
         /// <summary>
         /// Do order storno on helios side
         /// </summary>
-        /// <param name="eshopOrderId">eshop order id</param>
-        /// <param name="wasPaid">true if order was already paid, false otherwise</param>
+        /// <param name="payload">dto with request data - eshop order id and paid flag</param>
         /// <returns>http 200 when operation succeed, http 500 otherwise</returns>
         [HttpPut("order-storno")]
         [ProducesResponseType(200)]
         [ProducesResponseType(typeof(string), 500)]
-        public async Task<IActionResult> StornoOrder([FromBody] string eshopOrderId, [FromBody] bool wasPaid)
+        public async Task<IActionResult> StornoOrder([FromBody] StornoRequest payload)
         {
+            if (payload == null) { return StatusCode(400, "Payload not provided"); }
+            if (string.IsNullOrWhiteSpace(payload.EshopID)) { return StatusCode(400, "EshopID is mandatory attribute"); }
             try
             {
-                return StatusCode(500, $"Order storno for {eshopOrderId} failed - not implemented yet");
+                return StatusCode(500, $"Order storno for {payload.EshopID} failed - not implemented yet");
                 //return Ok();
             }
             catch (Exception ex)
             {
-                this._logger.LogError(ex, $"Order storno for {eshopOrderId} failed - {ex.Message}");
-                return StatusCode(500, $"Order storno for {eshopOrderId} failed - {ex.Message}");
+                this._logger.LogError(ex, $"Order storno for {payload.EshopID} failed - {ex.Message}");
+                return StatusCode(500, $"Order storno for {payload.EshopID} failed - {ex.Message}");
             }
-        }*/
+        }
 
         /// <summary>
         /// Get category tree
