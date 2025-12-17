@@ -66,8 +66,12 @@ namespace DF.Helios.HelperAPI.BL
                 var attribute = property.GetCustomAttribute(typeof(HeliosNameAttribute));
                 if (attribute != null)
                 {
-                    HeliosNameAttribute typedAttribute = attribute as HeliosNameAttribute;
-                    data.Add(typedAttribute.HeliosPropertyName, property.GetValue(dto));
+                    object? pval = property.GetValue(dto);
+                    if (pval != null)
+                    {
+                        HeliosNameAttribute typedAttribute = attribute as HeliosNameAttribute;
+                        data.Add(typedAttribute.HeliosPropertyName, pval);
+                    }
                 }
             }
             return data;

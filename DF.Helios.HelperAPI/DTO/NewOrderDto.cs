@@ -11,6 +11,18 @@ public class NewOrderDto
     public int? CustomerId { get; set; }
 
     /// <summary>
+    /// Delivery place (TabCisOrg.ID)
+    /// </summary>
+    [HeliosName("TabDokladyZbozi.MistoUrceni")]
+    public int? DeliveryPlaceOrgId { get; set; }
+
+    /// <summary>
+    /// Delivery place (TabCisOrg.ID)
+    /// </summary>
+    [HeliosName("TabDokladyZbozi.KontaktOsoba")]
+    public int? ContactPersonId { get; set; }
+
+    /// <summary>
     /// Simplified customer data for non registered customers
     /// </summary>
     public SimplifiedCustomerData? SimplifiedCustomerData { get; set; }
@@ -29,7 +41,8 @@ public class NewOrderDto
     /// Selected transport mode - text value
     /// </summary>    
     [HeliosName("TabDokladyZbozi.FormaDopravy")]
-    public string TransportType {
+    public string TransportType
+    {
         get
         {
             var transportTypes = new Dictionary<int, string>
@@ -47,7 +60,7 @@ public class NewOrderDto
 
             return transportTypes[this.TransportTypeId];
         }
-     }
+    }
 
     /// <summary>
     /// Selected payment mode - id int value
@@ -58,7 +71,8 @@ public class NewOrderDto
     /// Selected payment mode - text value
     /// </summary>    
     [HeliosName("TabDokladyZbozi.FormaUhrady")]
-    public string PaymentType {
+    public string PaymentType
+    {
         get
         {
             var paymentTypes = new Dictionary<int, string>
@@ -77,6 +91,16 @@ public class NewOrderDto
             return paymentTypes[this.PaymentTypeId];
         }
     }
+
+    /*
+        Kontaktní osoba – není vyplněno
+    */
+
+    /// <summary>
+    /// TabDokladyZbozi.CisloZakazky, counted value from <see cref="Accountant"/>
+    /// </summary>
+    [HeliosName("TabDokladyZbozi.CisloZakazky")]
+    public string OrderNr { get { return this.Accountant.ToString().First().ToString(); } }
 
     /// <summary>
     /// Order id created by eshop
@@ -127,5 +151,5 @@ public class NewOrderDto
     [HeliosName("TabDokladyZbozi.DruhPohybuZbo")]
     public int ItemHandlingType { get; set; } = 9;
 
-//
+    //
 }

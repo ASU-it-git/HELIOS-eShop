@@ -8,7 +8,7 @@ namespace DF.Helios.HelperAPI.Helios.DTO
 {
     public class UserChange
     {
-        [JsonPropertyName("TabCisOrg.ID")]
+        [JsonPropertyName("TabCisOrg.CisloOrg")]
         public int ID
         {
             get; set;
@@ -21,5 +21,8 @@ namespace DF.Helios.HelperAPI.Helios.DTO
 
         [JsonPropertyName("TabCisOrg.IDSOZsleva")]
         public int? Discount { get; set; }
+
+        [JsonPropertyName("TabCisOrg.FormaUhrady")]
+        public string? DefaultPayment { get; set; }
     }
 }

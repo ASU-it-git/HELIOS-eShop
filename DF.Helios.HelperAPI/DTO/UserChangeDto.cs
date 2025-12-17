@@ -10,5 +10,7 @@ namespace DF.Helios.HelperAPI.DTO
         public int ID { get; set; }
         public int? PriceLevel { get; set; }
         public int? DiscountId { get; set; }
+
+        public string? DefaultPayment { get; set; }
     }
 }

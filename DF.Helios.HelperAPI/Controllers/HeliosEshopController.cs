@@ -7,6 +7,7 @@ using DF.Helios.HelperAPI.Helios.DTO;
 using DF.Helios.HelperAPI.BL;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
+using System.Runtime.CompilerServices;
 
 namespace DF.Helios.HelperAPI.Controllers
 {
@@ -58,6 +59,27 @@ namespace DF.Helios.HelperAPI.Controllers
         public IActionResult ListTransferDirectory()
         {
             return Ok(Directory.GetFiles(this._settings.FileBaseUnc).Select(q => Path.GetFileName(q)).ToList());
+        }
+
+        /// <summary>
+        /// Get file by name
+        /// </summary>
+        /// <param name="filename">filename to get</param>
+        /// <returns>binary file data</returns>
+        [HttpGet("file/{filename}")]
+        [ProducesResponseType(typeof(byte[]), 200)]
+        [ProducesResponseType(404)]
+        public IActionResult ListTransferDirectory([FromRoute] string filename)
+        {
+            string file2get = Path.Combine(this._settings.FileBaseUnc, filename);
+            if (System.IO.File.Exists(file2get))
+            {
+                return File(System.IO.File.ReadAllBytes(file2get), "application/pdf");
+            }
+            else
+            {
+                return NotFound(filename);
+            }
         }
 
         /// <summary>
@@ -133,7 +155,7 @@ namespace DF.Helios.HelperAPI.Controllers
                 //if no customer reference create one
                 if (newOrder.SimplifiedCustomerData != null)
                 {
-                    newOrder.CustomerId = await this.CreateContact(new NewCustomerDto()
+                    int deliveryCustomerId = await this.CreateContact(new NewCustomerDto()
                     {
                         BillingAddress = newOrder.ShippingAddress,
                         IsFirm = !string.IsNullOrWhiteSpace(newOrder.SimplifiedCustomerData.FirmName),
@@ -145,7 +167,17 @@ namespace DF.Helios.HelperAPI.Controllers
                         Phone = newOrder.SimplifiedCustomerData.Phone,
                         Email = newOrder.SimplifiedCustomerData.Email,
                     }, newOrder.CustomerId == null, true, newOrder.CustomerId);
+
+                    if (newOrder.CustomerId == null) { newOrder.CustomerId = deliveryCustomerId; }
+                    newOrder.DeliveryPlaceOrgId = deliveryCustomerId;
                 }
+                else
+                {
+                    newOrder.DeliveryPlaceOrgId = newOrder.CustomerId!.Value;
+                }
+
+                //todo set contact person
+
 
                 // precompose line items
                 List<Dictionary<string, object>> heliosPayloadOrderLines = [];
@@ -167,28 +199,6 @@ namespace DF.Helios.HelperAPI.Controllers
                 var resp = await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/25", request);
 
                 this._logger.LogInformation($"helios response - new order id {resp.Id}");
-
-                /*
-                Vytvoření expedičního příkazu
-                EXEC dbo.hp_InsertHlavickyOZ 
-                po vytvoření ještě zaktualizovat další sloupečky co nešly vyplnit pomocí procedury
-                UPDATE [TabDokladyZbozi] SET ? WHERE ID = ?
-                NavaznaObjednavka, StredNaklad, FormaUhrady, FormaDopravy, Poznamka, CisloZakazky
-
-
-                získat IDSklad ID, které jsou potřeba k importu položek procedurou hp_InsertPolozkyOZ
-                SELECT ID, IDSklad FROM [TabStavSkladu] WHERE IDKmenZbozi = ? AND IDSklad IN (?)
-
-                import položek expedničního pžíkazuEXEC hp_InsertPolozkyOZ
-
-                Přidat poznámku k položce expedničního příkazuUPDATE [TabPohybyZbozi] SET ? WHERE ID = ?
-                Poznamka
-
-                Podle dokumentace  po dokončení importu expedičního příkazu ještě zavolat tyto dva dotazy
-                EXEC dbo.hp_VypCenOZPolozek_IDDokladu @IDDoklad = ?, @AktualizaceSlev = 1
-                UPDATE TabDokladyZbozi SET BlokovaniEditoru=NULL WHERE Id = ?
-
-                */
 
                 return Ok(resp.Id);
             }
@@ -233,9 +243,15 @@ namespace DF.Helios.HelperAPI.Controllers
         {
             try
             {
-                var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<UserChange>>($"api/v1/browses/data/{this._settings.DbName}/1?select=TabCisOrg.CenovaUroven,TabCisOrg.IDSOZsleva&filter=TabCisOrg.DatZmeny>={DateTime.Now.AddDays(-1 * daysCount):yyyy-MM-dd}");
+                var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<UserChange>>($"api/v1/browses/data/{this._settings.DbName}/1?select=TabCisOrg.CenovaUroven,TabCisOrg.IDSOZsleva,TabCisOrg.FormaUhrady,TabCisOrg.CisloOrg&filter=TabCisOrg._WEB=1 and TabCisOrg.DatZmeny>={DateTime.Now.AddDays(-1 * daysCount):yyyy-MM-dd}");
 
-                return Ok(rawdata.Rows.Select(q => new UserChangeDto() { ID = q.Row.ID, PriceLevel = q.Row.PriceLevel, DiscountId = q.Row.Discount }));
+                return Ok(rawdata.Rows.Select(q => new UserChangeDto()
+                {
+                    ID = q.Row.ID,
+                    PriceLevel = q.Row.PriceLevel,
+                    DiscountId = q.Row.Discount,
+                    DefaultPayment = q.Row.DefaultPayment
+                }));
             }
             catch (Exception ex)
             {
@@ -345,25 +361,67 @@ namespace DF.Helios.HelperAPI.Controllers
         /// <response code="200">Returns Dictionary of eshop id:status</response>
         /// <response code="500">If there was an error retrieving order states</response>
         [HttpPost("request-order-states")]
-        [ProducesResponseType(typeof(List<OrderStatus>), 200)]
+        [ProducesResponseType(typeof(Dictionary<string, string>), 200)]
         [ProducesResponseType(typeof(string), 500)]
         public async Task<IActionResult> RequestOrderStates([FromBody] List<string> eshopOrdersIds)
         {
+            Dictionary<string, string> result = new Dictionary<string, string>();
             if (eshopOrdersIds == null || eshopOrdersIds.Count == 0)
             {
-                return Ok(new OrderStatus[0].ToList());
+                return Ok(result);
             }
 
-            // todo iterate and read states
-            /*
-            Stav Vyřizuje se nastaví po naimportování do helios.
-            Vyřízená= byla realizována výdejka
-            Bude expedováno = zítra budeme expedovat (automatická notifikace podle pole Termín dodávky TerminDodavkyVydej, který vyplňuje sklad)
-            Storno= došlo ke stornování objednávky na e-shopu – je nutné převést do Helios do proměnných info o stornu (viz příloha)
-                Popis dodávky	PopisDodavky	testové pole - prázdné, když vzniká EP	sem přenést info STORNOVÁNO/NEZAPLACENO či STORNOVÁNO/ZAPLACENO z e-shopu
-            */
+            //First get all EP
+            var resp = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/25?center=100&select=TabDokladyZbozi.TerminDodavkyVydej,TabDokladyZbozi.NavaznaObjednavka,TabDokladyZbozi.PopisDodavky&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
 
-            return Ok(eshopOrdersIds.ToDictionary(k => k, v => "ONF"));
+            //now get all invoices
+            var relatedInvoices = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/29?select=TabDokladyZbozi.NavaznaObjednavka&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
+
+            foreach (var orderNumber in eshopOrdersIds)
+            {
+                if (relatedInvoices.Rows.Any(q => q.Row.EshopOrderId == orderNumber))
+                {
+                    result.Add(orderNumber, "Vyřízená");
+                }
+                else
+                {
+                    var ep = resp.Rows.FirstOrDefault(q => q.Row.EshopOrderId == orderNumber);
+                    if (ep == null)
+                    {
+                        result.Add(orderNumber, "ONF");
+                    }
+                    else
+                    {
+                        if (!string.IsNullOrWhiteSpace(ep.Row.Description))
+                        {
+                            result.Add(orderNumber, "Storno");
+                        }
+                        else if (!string.IsNullOrWhiteSpace(ep.Row.DeliveryDateRaw))
+                        {
+                            //EP a máme datum dodávky-> Expedováno pokud je datum shodný a větší, bude expedování pokud datum -1                            
+                            var dto = DateTimeOffset.Parse(ep.Row.DeliveryDateRaw);
+                            if (dto.LocalDateTime.Date <= DateTime.Now.Date)
+                            {
+                                result.Add(orderNumber, "Expedováno");
+                            }
+                            else if (dto.LocalDateTime.Date == DateTime.Now.Date.AddDays(1))
+                            {
+                                result.Add(orderNumber, "Bude Expedováno");
+                            }
+                            else
+                            {
+                                result.Add(orderNumber, "Vyřizuje se");
+                            }
+                        }
+                        else
+                        {
+                            result.Add(orderNumber, "Vyřizuje se");
+                        }
+                    }
+                }
+            }
+
+            return Ok(result);
         }
 
         /// <summary>
@@ -488,7 +546,7 @@ namespace DF.Helios.HelperAPI.Controllers
             try
             {
                 //first create very basic list of products and convert it into our dto
-                var data = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKmenZboziDto>>($"api/v1/browses/data/{this._settings.DbName}/2?select=TabKmenZbozi.SkupZbo,TabKmenZbozi._GaranceCeny, TabKmenZbozi.RegCis, TabKmenZbozi.Nazev1, TabKmenZbozi.SKP, TabKmenZbozi.Poznamka, TabKmenZbozi.MJEvidence, TabKmenZbozi.SazbaDPHAktVystup, TabKmenZbozi.Hmotnost, TabKmenZbozi.Objem, TabKmenZbozi.Vyska, TabKmenZbozi.Sirka, TabKmenZbozi.Hloubka, TabKmenZbozi.DatZmeny, TabKmenZbozi.IdSortiment, TabKmenZbozi.Vyrobce, TabKmenZbozi._WebovyPriznak, TabKmenZbozi.Minimum_Odberatel, TabKmenZbozi.Minimum_Baleni_Dodavatel, TabKmenZbozi._VOCBasic, TabKmenZbozi._VOCBronze, TabKmenZbozi._VOCGold, TabKmenZbozi._VOCSilver, TabKmenZbozi._Priorita, TabKmenZbozi._CeskyVyrobek, TabKmenZbozi._Eco, TabKmenZbozi._Novinka,TabKmenZbozi._Doporucujeme, TabKmenZbozi._Vyprodej, TabKmenZbozi._ExckluzivneUNas, TabKmenZbozi._PouzeNaICO, TabKmenZbozi._GHS01, TabKmenZbozi._GHS02, TabKmenZbozi._GHS03, TabKmenZbozi._GHS04, TabKmenZbozi._GHS05, TabKmenZbozi._GHS06, TabKmenZbozi._GHS07, TabKmenZbozi._GHS08, TabKmenZbozi._GHS09, TabKmenZbozi._Doprava, TabKmenZbozi._Znacka, TabKmenZbozi.PocetBaleniVeVrstve, TabKmenZbozi._ProdejPoBalenich, TabKmenZbozi._SkladoveDostupnosti,TabKmenZbozi._ADR,TabKmenZbozi._TermSlevaSilver,TabKmenZbozi._TermSlevaGold,TabKmenZbozi._TermSlevaBronze,TabKmenZbozi._TermSlevaBasic&filter=TabKmenZbozi._WebovyPriznak IN (1,2,3,7,8,9)");
+                var data = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKmenZboziDto>>($"api/v1/browses/data/{this._settings.DbName}/2?select=TabKmenZbozi.SkupZbo,TabKmenZbozi._GaranceCeny, TabKmenZbozi.RegCis, TabKmenZbozi.Nazev1, TabKmenZbozi.SKP, TabKmenZbozi.Poznamka, TabKmenZbozi.MJEvidence, TabKmenZbozi.SazbaDPHAktVystup, TabKmenZbozi.Hmotnost, TabKmenZbozi.Objem, TabKmenZbozi.Vyska, TabKmenZbozi.Sirka, TabKmenZbozi.Hloubka, TabKmenZbozi.DatZmeny, TabKmenZbozi.IdSortiment, TabKmenZbozi.Vyrobce, TabKmenZbozi._WebovyPriznak, TabKmenZbozi.Minimum_Odberatel, TabKmenZbozi.Minimum_Baleni_Dodavatel, TabKmenZbozi._VOCBasic, TabKmenZbozi._VOCBronze, TabKmenZbozi._VOCGold, TabKmenZbozi._VOCSilver, TabKmenZbozi._Priorita, TabKmenZbozi._CeskyVyrobek, TabKmenZbozi._Eco, TabKmenZbozi._Novinka,TabKmenZbozi._Doporucujeme, TabKmenZbozi._Vyprodej, TabKmenZbozi._ExckluzivneUNas, TabKmenZbozi._PouzeNaICO, TabKmenZbozi._GHS01, TabKmenZbozi._GHS02, TabKmenZbozi._GHS03, TabKmenZbozi._GHS04, TabKmenZbozi._GHS05, TabKmenZbozi._GHS06, TabKmenZbozi._GHS07, TabKmenZbozi._GHS08, TabKmenZbozi._GHS09, TabKmenZbozi._Doprava, TabKmenZbozi._Znacka, TabKmenZbozi.PocetBaleniVeVrstve, TabKmenZbozi._ProdejPoBalenich, TabKmenZbozi._SkladoveDostupnosti,TabKmenZbozi._ADR,TabKmenZbozi._TermSlevaSilver,TabKmenZbozi._TermSlevaGold,TabKmenZbozi._TermSlevaBronze,TabKmenZbozi._TermSlevaBasic,TabKmenZbozi._MOC&filter=TabKmenZbozi._WebovyPriznak IN (1,2,3,7,8,9)");
                 var result = data.Rows.Select(q => q.Row.ToEshopProduct()).ToList();
 
                 // prices
@@ -496,7 +554,7 @@ namespace DF.Helios.HelperAPI.Controllers
                 try
                 {
                     var priceLevels = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabCisNC>>($"api/v1/browses/data/{this._settings.DbName}/51?select=TabCisNC.Nazev,TabCisNC.CenovaUroven");
-                    var heliosPrices = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabNC>>($"api/v1/browses/data/{this._settings.DbName}/50?select=TabNC.CenovaUroven,TabNC.IDKmenZbozi,TabNC.CenaKC,TabNC.BezDPH&filter=TabNC.CenovaUroven NOT IN (100,101,102,103)");
+                    var heliosPrices = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabNC>>($"api/v1/browses/data/{this._settings.DbName}/50?select=TabNC.CenovaUroven,TabNC.IDKmenZbozi,TabNC.CenaKC,TabNC.BezDPH");
 
                     //temporary discounts
                     List<TemporaryPricesDto> tempDiscounts = new List<TemporaryPricesDto>();
@@ -719,6 +777,7 @@ namespace DF.Helios.HelperAPI.Controllers
                     { "TabCisOrg._WEB", true },
                     { "TabCisOrg.Fakturacni", isInvoicing },
                     { "TabCisOrg.Prijemce", isDelivery },
+                    {"TabCisOrg.MU",isDelivery},
                     { "TabCisOrg.CenovaUroven", 103 },
                     { "TabCisOrg.ICO", newCustomer.IC??"" },
                     { "TabCisOrg.DIC", newCustomer.DIC??"" },
@@ -734,6 +793,10 @@ namespace DF.Helios.HelperAPI.Controllers
             if (parentOrgId != null)
             {
                 newOrgPayload.Add("TabCisOrg.NadrizenaOrg", parentOrgId);
+            }
+            else if (newCustomer.ParentOrganization != null)
+            {
+                newOrgPayload.Add("TabCisOrg.NadrizenaOrg", newCustomer.ParentOrganization);
             }
 
             var request = new
@@ -795,6 +858,39 @@ namespace DF.Helios.HelperAPI.Controllers
 
             //get cislo
             var data = await this._heliosService.CallProtectedApiAsync<HeliosListRowResponseDto<TabCisOrg>>($"api/v1/browses/data/{this._settings.DbName}/1/{newMasterOrg.Id}?select=TabCisOrg.CisloOrg");
+
+            //create contact person
+            if (!string.IsNullOrWhiteSpace(newCustomer.FirstName) && !string.IsNullOrWhiteSpace(newCustomer.LastName))
+            {
+                Dictionary<string, object> newContact = new Dictionary<string, object>()
+                    {
+                        {"TabCisKOs.Jmeno",newCustomer.FirstName},
+                        {"TabCisKOs.Prijmeni",newCustomer.LastName},
+                        {"TabCisKOs.TitulPred",newCustomer.TitleBefore??""},
+                        {"TabCisKOs.TitulZa",newCustomer.TitleAfter??""}
+
+                    };
+                request = new
+                {
+                    row = newContact
+                };
+                var contactId = await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/115", request);
+
+                Dictionary<string, object> contactRealation = new Dictionary<string, object>()
+                    {
+                        {"TabKontakty.IDOrg",data.Row.ID},
+                        {"TabKontakty.IDCisKOs",contactId.Id}
+                    };
+                request = new
+                {
+                    row = contactRealation
+                };
+                await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/116", request);
+            }
+            else
+            {
+                this._logger.LogWarning($"Cannot create contact for {newMasterOrg.Id}[{data.Row.OrgId}] - missing first or last name");
+            }
 
             return data.Row.OrgId!.Value;
         }

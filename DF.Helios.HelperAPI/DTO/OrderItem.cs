@@ -33,6 +33,9 @@ namespace DF.Helios.HelperAPI.DTO
         [HeliosName("TabPohybyZbozi.SazbaDPH")]
         public decimal VatRate { get; set; }
 
+        [HeliosName("TabPohybyZbozi.ZamknoutCenu")]
+        public bool LockPrine {get {return true;}}
+
         /// <summary>
         /// Line item discount in decimal format, 0.10 for 10% (original price 50, result price in PriceWithoutVAT 45)
         /// </summary>
