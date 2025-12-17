@@ -170,6 +170,9 @@ namespace DF.Helios.HelperAPI.Helios.DTO
         [JsonPropertyName("TabKmenZbozi._TermSlevaBasic")]
         public bool? _TermSlevaBasic { get; set; }
 
+        [JsonPropertyName("TabKmenZbozi._MOC")]
+        public decimal? _MOC { get; set; }
+
     }
 
 }

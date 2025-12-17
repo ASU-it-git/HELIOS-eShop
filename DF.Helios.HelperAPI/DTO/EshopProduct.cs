@@ -65,6 +65,8 @@ namespace DF.Helios.HelperAPI.DTO
 
         public bool? _TermSlevaBasic { get; set; }
 
+        public decimal? _MOC { get; set; }
+
 
 
         public bool _ADR { get; set; }
