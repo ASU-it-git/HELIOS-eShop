@@ -132,5 +132,38 @@ namespace DF.Helios.HelperAPI.Services
 
             return await response.Content.ReadFromJsonAsync<TResponse>();
         }
+
+        /// <summary>
+        /// Example method for calling a protected endpoint using Bearer token - http put method.
+        /// </summary>
+        /// <param name="endpoint">url to call</param>
+        /// <param name="payload">dto to transfer</param>
+        public async Task<TResponse> PutToProtectedApiAsync<TRequest, TResponse>(string endpoint, TRequest payload)
+        {
+            HttpResponseMessage? response = null;
+            try
+            {
+                await EnsureHttpConnection();
+
+
+                var realUrl = new Uri(_httpClient.BaseAddress, endpoint);
+                this._logger.LogInformation("Calling (http post) protected API endpoint: {realUrl}", realUrl);
+                using (StringContent payloadContent = new StringContent(System.Text.Json.JsonSerializer.Serialize(payload), new MediaTypeHeaderValue("application/json")))
+                {
+                    this._logger.LogInformation($"puting:{System.Text.Json.JsonSerializer.Serialize(payload)}");
+                    response = await _httpClient.PutAsync(endpoint, payloadContent);
+                }
+                this._logger.LogDebug("call done");
+
+                response.EnsureSuccessStatusCode();
+
+                return await response.Content.ReadFromJsonAsync<TResponse>();
+            }
+            catch (HttpRequestException httpex)
+            {
+                if (response == null) { throw; }
+                throw new Exception($"Http Exception {response.StatusCode}:{await response.Content.ReadAsStringAsync()}", httpex);
+            }
+        }
     }
 }

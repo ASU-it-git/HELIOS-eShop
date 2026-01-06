@@ -8,6 +8,8 @@ using DF.Helios.HelperAPI.BL;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using System.Runtime.CompilerServices;
+using System.Diagnostics;
+using System.Threading.Tasks;
 
 namespace DF.Helios.HelperAPI.Controllers
 {
@@ -117,13 +119,15 @@ namespace DF.Helios.HelperAPI.Controllers
         [HttpPut("customer")]
         [ProducesResponseType(typeof(bool), 200)]
         [ProducesResponseType(typeof(string), 500)]
-        public IActionResult UpdateCustomer([FromBody] UpdateCustomerDto editCustomer)
+        public async Task<IActionResult> UpdateCustomer([FromBody] UpdateCustomerDto editCustomer)
         {
             try
             {
                 this._logger.LogInformation($"Payload:Request:UpdateCustomer:{System.Text.Json.JsonSerializer.Serialize(editCustomer, new JsonSerializerOptions() { WriteIndented = false })}");
 
-                return Ok(false);
+                await this.UpdateContact(editCustomer);
+
+                return Ok(true);
             }
             catch (Exception ex)
             {
@@ -238,7 +242,6 @@ namespace DF.Helios.HelperAPI.Controllers
         [HttpGet("customer/changes/{daysCount}")]
         [ProducesResponseType(typeof(List<UserChangeDto>), 200)]
         [ProducesResponseType(typeof(string), 500)]
-
         public async Task<IActionResult> GetCustomerChanges([FromRoute] int daysCount)
         {
             try
@@ -762,6 +765,141 @@ namespace DF.Helios.HelperAPI.Controllers
                 this._logger.LogError(ex, "Error retrieving catalog");
                 return StatusCode(500, $"An error occurred while retrieving the catalog\n\n{ex.ToString()}");
             }
+        }
+
+        /// <summary>
+        /// Method for updating contact
+        /// </summary>
+        /// <param name="editedCustomerData">DTO object with customer data</param>
+        /// <returns>id of master organization unit</returns>
+        private async Task UpdateContact(UpdateCustomerDto editedCustomerData)
+        {
+            Dictionary<string, object> newOrgPayload = new Dictionary<string, object>
+                {
+                    { "TabCisOrg.ICO", editedCustomerData.IC??"" },
+                    { "TabCisOrg.DIC", editedCustomerData.DIC??"" },
+                    { "TabCisOrg.Nazev", editedCustomerData.IsFirm? editedCustomerData.FirmName??"" : string.Join(" ",new string[]{editedCustomerData.TitleBefore??"",editedCustomerData.FirstName??"",editedCustomerData.LastName??"",editedCustomerData.TitleAfter??""}) },
+                    { "TabCisOrg.Misto", editedCustomerData.BillingAddress.City },
+                    { "TabCisOrg.Ulice", editedCustomerData.BillingAddress.Street},
+                    { "TabCisOrg.PopCislo", editedCustomerData.BillingAddress.BuildingNumber },
+                    { "TabCisOrg.PSC", editedCustomerData.BillingAddress.ZIP },
+                    { "TabCisOrg.Poznamka", editedCustomerData.Note }
+                };
+
+            //first get sysid by ordid
+            var results = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabCisOrg>>($"api/v1/browses/data/{this._settings.DbName}/1?filter=TabCisOrg.CisloOrg={editedCustomerData.OrganizationId}");
+            this._logger.LogInformation($"UpdateContact:rows for orgid: {results.Count}");
+
+            var request = new
+            {
+                row = newOrgPayload
+            };
+            await this._heliosService.PutToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/1/{results.Rows.First().Row.ID}", request);
+
+            //get all 116 recs
+            var resultFrom116 = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKontakty>>($"api/v1/browses/data/{this._settings.DbName}/116?select=TabKontakty.Druh&filter=TabKontakty.IDOrg={results.Rows.First().Row.ID}");
+            this._logger.LogInformation($"UpdateContact:rows for contacts 116: {resultFrom116.Count}");
+
+            //forst email - test if we already have or create new
+            if (resultFrom116.Rows.Any(q => q.Row.ContactType == 6))
+            {
+                Dictionary<string, object> newDeliveryOrgPayload = new Dictionary<string, object>()
+                    {
+                        {"TabKontakty.Spojeni",editedCustomerData.Email??""},
+                    };
+                request = new
+                {
+                    row = newDeliveryOrgPayload
+                };
+                await this._heliosService.PutToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/116/{resultFrom116.Rows.First(q => q.Row.ContactType == 6).Row.ID}", request);
+            }
+            else
+            {
+                // setup phone and mail, login
+                if (!string.IsNullOrWhiteSpace(editedCustomerData.Email))
+                {
+                    Dictionary<string, object> newDeliveryOrgPayload = new Dictionary<string, object>()
+                    {
+                        {"TabKontakty.IDOrg",results.Rows.First().Row.ID},
+                        {"TabKontakty.Spojeni",editedCustomerData.Email},
+                        {"TabKontakty.Druh",6}
+                    };
+                    request = new
+                    {
+                        row = newDeliveryOrgPayload
+                    };
+                    await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/116", request);
+                }
+            }
+
+            if (resultFrom116.Rows.Any(q => q.Row.ContactType == 2))
+            {
+                Dictionary<string, object> newDeliveryOrgPayload = new Dictionary<string, object>()
+                    {
+                        {"TabKontakty.Spojeni",editedCustomerData.Phone??""},
+                    };
+                request = new
+                {
+                    row = newDeliveryOrgPayload
+                };
+                await this._heliosService.PutToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/116/{resultFrom116.Rows.First(q => q.Row.ContactType == 2).Row.ID}", request);
+            }
+            else
+            {
+
+                if (!string.IsNullOrWhiteSpace(editedCustomerData.Phone))
+                {
+                    Dictionary<string, object> newDeliveryOrgPayload = new Dictionary<string, object>()
+                    {
+                        {"TabKontakty.IDOrg",results.Rows.First().Row.ID},
+                        {"TabKontakty.Spojeni",editedCustomerData.Phone},
+                        {"TabKontakty.Druh",2}
+                    };
+                    request = new
+                    {
+                        row = newDeliveryOrgPayload
+                    };
+                    await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/116", request);
+
+                }
+            }
+            /*
+            //get cislo
+            var data = await this._heliosService.CallProtectedApiAsync<HeliosListRowResponseDto<TabCisOrg>>($"api/v1/browses/data/{this._settings.DbName}/1/{newMasterOrg.Id}?select=TabCisOrg.CisloOrg");
+
+            //create contact person
+            if (!string.IsNullOrWhiteSpace(editedCustomerData.FirstName) && !string.IsNullOrWhiteSpace(editedCustomerData.LastName))
+            {
+                Dictionary<string, object> newContact = new Dictionary<string, object>()
+                    {
+                        {"TabCisKOs.Jmeno",editedCustomerData.FirstName},
+                        {"TabCisKOs.Prijmeni",editedCustomerData.LastName},
+                        {"TabCisKOs.TitulPred",editedCustomerData.TitleBefore??""},
+                        {"TabCisKOs.TitulZa",editedCustomerData.TitleAfter??""}
+
+                    };
+                request = new
+                {
+                    row = newContact
+                };
+                var contactId = await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/115", request);
+
+                Dictionary<string, object> contactRealation = new Dictionary<string, object>()
+                    {
+                        {"TabKontakty.IDOrg",data.Row.ID},
+                        {"TabKontakty.IDCisKOs",contactId.Id}
+                    };
+                request = new
+                {
+                    row = contactRealation
+                };
+                await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/116", request);
+            }
+            else
+            {
+                this._logger.LogWarning($"Cannot create contact for {newMasterOrg.Id}[{data.Row.OrgId}] - missing first or last name");
+            }
+            */
         }
 
         /// <summary>
