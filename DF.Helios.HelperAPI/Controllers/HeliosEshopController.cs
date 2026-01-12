@@ -374,57 +374,112 @@ namespace DF.Helios.HelperAPI.Controllers
                 return Ok(result);
             }
 
-            //First get all EP
-            var resp = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/25?center=100&select=TabDokladyZbozi.TerminDodavkyVydej,TabDokladyZbozi.NavaznaObjednavka,TabDokladyZbozi.PopisDodavky&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
+            result = (await this.GenerateOrderStatuses(eshopOrdersIds)).ToDictionary(k => k.OrderEshopId, v => v.Status);
 
-            //now get all invoices
-            var relatedInvoices = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/29?select=TabDokladyZbozi.NavaznaObjednavka&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
+            return Ok(result);
+        }
 
+        /// <summary>
+        /// Get all order statuses - requested orders are identified by its eshop number
+        /// </summary>
+        /// <param name="eshopOrdersIds">list of order ids to get their status</param>
+        /// <returns>Dictionary of eshop id:status</returns>
+        /// <response code="200">Returns Dictionary of eshop id:status</response>
+        /// <response code="500">If there was an error retrieving order states</response>
+        [HttpPost("request-order-states2")]
+        [ProducesResponseType(typeof(Dictionary<string, OrderInfo>), 200)]
+        [ProducesResponseType(typeof(string), 500)]
+        public async Task<IActionResult> RequestOrderStatesWithExpDate([FromBody] List<string> eshopOrdersIds)
+        {
+            Dictionary<string, OrderInfo> result = new Dictionary<string, OrderInfo>();
+            if (eshopOrdersIds == null || eshopOrdersIds.Count == 0)
+            {
+                return Ok(result);
+            }
+
+            result = (await this.GenerateOrderStatuses(eshopOrdersIds)).ToDictionary(k => k.OrderEshopId, v => v);
+
+            return Ok(result);
+        }
+
+        private async Task<List<OrderInfo>> GenerateOrderStatuses(List<string> eshopOrdersIds)
+        {
+            List<OrderInfo> result = new List<OrderInfo>();
+
+            //get period info
+            var periods = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabObdobi>>($"api/v1/browses/data/{this._settings.DbName}/72?filter=TabObdobi.DatumUzaverky is null");
+            this._logger.LogInformation($"Obdobi [{periods.Count}]: {string.Join(",", periods.Rows.Select(q => q.Row.ID))}");
+
+            List<TabDokladyZbozi> eps = new List<TabDokladyZbozi>();
+            List<TabDokladyZbozi> invoices = new List<TabDokladyZbozi>();
+
+            foreach (int periodId in periods.Rows.Select(q => q.Row.ID))
+            {
+                //get all eps in period
+                var resp = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/25?center=100&period={periodId}&select=TabDokladyZbozi.TerminDodavkyVydej,TabDokladyZbozi.NavaznaObjednavka,TabDokladyZbozi.PopisDodavky&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
+                eps.AddRange(resp.Rows.Select(q => q.Row));
+
+                //now get all invoices in period
+                var relatedInvoices = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/29?period={periodId}&select=TabDokladyZbozi.NavaznaObjednavka&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
+                invoices.AddRange(relatedInvoices.Rows.Select(q => q.Row));
+
+            }
             foreach (var orderNumber in eshopOrdersIds)
             {
-                if (relatedInvoices.Rows.Any(q => q.Row.EshopOrderId == orderNumber))
+                if (invoices.Any(q => q.EshopOrderId == orderNumber))
                 {
-                    result.Add(orderNumber, "Vyřízená");
+                    var exp = eps.FirstOrDefault(q => q.EshopOrderId == orderNumber);
+                    DateTime? ed = null;
+                    if (exp != null)
+                    {
+                        if (!string.IsNullOrWhiteSpace(exp.DeliveryDateRaw))
+                        {
+                            var dto = DateTimeOffset.Parse(exp.DeliveryDateRaw);
+                            ed = dto.LocalDateTime.Date;
+                        }
+                    }
+                    result.Add(new OrderInfo() { OrderEshopId = orderNumber, Status = "Vyřízená", ExpeditionDate = ed });
                 }
                 else
                 {
-                    var ep = resp.Rows.FirstOrDefault(q => q.Row.EshopOrderId == orderNumber);
+                    var ep = eps.FirstOrDefault(q => q.EshopOrderId == orderNumber);
                     if (ep == null)
                     {
-                        result.Add(orderNumber, "ONF");
+                        result.Add(new OrderInfo() { OrderEshopId = orderNumber, Status = "ONF", ExpeditionDate = null });
                     }
                     else
                     {
-                        if (!string.IsNullOrWhiteSpace(ep.Row.Description))
+                        if (!string.IsNullOrWhiteSpace(ep.Description))
                         {
-                            result.Add(orderNumber, "Storno");
+                            result.Add(new OrderInfo() { OrderEshopId = orderNumber, Status = "Storno", ExpeditionDate = null });
                         }
-                        else if (!string.IsNullOrWhiteSpace(ep.Row.DeliveryDateRaw))
+                        else if (!string.IsNullOrWhiteSpace(ep.DeliveryDateRaw))
                         {
                             //EP a máme datum dodávky-> Expedováno pokud je datum shodný a větší, bude expedování pokud datum -1                            
-                            var dto = DateTimeOffset.Parse(ep.Row.DeliveryDateRaw);
+                            var dto = DateTimeOffset.Parse(ep.DeliveryDateRaw);
                             if (dto.LocalDateTime.Date <= DateTime.Now.Date)
                             {
-                                result.Add(orderNumber, "Expedováno");
+                                result.Add(new OrderInfo() { OrderEshopId = orderNumber, Status = "Expedováno", ExpeditionDate = dto.LocalDateTime.Date });
+
                             }
                             else if (dto.LocalDateTime.Date == DateTime.Now.Date.AddDays(1))
                             {
-                                result.Add(orderNumber, "Bude Expedováno");
+                                result.Add(new OrderInfo() { OrderEshopId = orderNumber, Status = "Bude Expedováno", ExpeditionDate = dto.LocalDateTime.Date });
                             }
                             else
                             {
-                                result.Add(orderNumber, "Vyřizuje se");
+                                result.Add(new OrderInfo() { OrderEshopId = orderNumber, Status = "Vyřizuje se", ExpeditionDate = dto.LocalDateTime.Date });
                             }
                         }
                         else
                         {
-                            result.Add(orderNumber, "Vyřizuje se");
+                            result.Add(new OrderInfo() { OrderEshopId = orderNumber, Status = "Vyřizuje se", ExpeditionDate = null });
                         }
                     }
                 }
             }
 
-            return Ok(result);
+            return result;
         }
 
         /// <summary>

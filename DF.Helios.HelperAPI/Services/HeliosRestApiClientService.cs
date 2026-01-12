@@ -85,7 +85,7 @@ namespace DF.Helios.HelperAPI.Services
             var responseBody = await response.Content.ReadAsStringAsync();
             using var doc = JsonDocument.Parse(responseBody);
             this._bearerToken = doc.RootElement.GetProperty("access_token").GetString();
-            this._tokenValidTill = DateTime.Now.AddMinutes(15);
+            this._tokenValidTill = DateTime.Now.AddMinutes(5);
 
             _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _bearerToken);
         }
@@ -117,20 +117,27 @@ namespace DF.Helios.HelperAPI.Services
         {
             await EnsureHttpConnection();
 
-            HttpResponseMessage response;
-
-            var realUrl = new Uri(_httpClient.BaseAddress, endpoint);
-            this._logger.LogInformation("Calling (http post) protected API endpoint: {realUrl}", realUrl);
-            using (StringContent payloadContent = new StringContent(System.Text.Json.JsonSerializer.Serialize(payload), new MediaTypeHeaderValue("application/json")))
+            HttpResponseMessage? response = null;
+            try
             {
-                this._logger.LogInformation($"posting:{System.Text.Json.JsonSerializer.Serialize(payload)}");
-                response = await _httpClient.PostAsync(endpoint, payloadContent);
+                var realUrl = new Uri(_httpClient.BaseAddress, endpoint);
+                this._logger.LogInformation("Calling (http post) protected API endpoint: {realUrl}", realUrl);
+                using (StringContent payloadContent = new StringContent(System.Text.Json.JsonSerializer.Serialize(payload), new MediaTypeHeaderValue("application/json")))
+                {
+                    this._logger.LogInformation($"posting:{System.Text.Json.JsonSerializer.Serialize(payload)}");
+                    response = await _httpClient.PostAsync(endpoint, payloadContent);
+                }
+                this._logger.LogDebug("call done");
+
+                response.EnsureSuccessStatusCode();
+
+                return await response.Content.ReadFromJsonAsync<TResponse>();
             }
-            this._logger.LogDebug("call done");
-
-            response.EnsureSuccessStatusCode();
-
-            return await response.Content.ReadFromJsonAsync<TResponse>();
+            catch (HttpRequestException httpex)
+            {
+                if (response == null) { throw; }
+                throw new Exception($"Http Exception {response.StatusCode}:{await response.Content.ReadAsStringAsync()}", httpex);
+            }
         }
 
         /// <summary>
