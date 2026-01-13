@@ -411,6 +411,7 @@ namespace DF.Helios.HelperAPI.Controllers
             this._logger.LogInformation($"Obdobi [{periods.Count}]: {string.Join(",", periods.Rows.Select(q => q.Row.ID))}");
 
             List<TabDokladyZbozi> eps = new List<TabDokladyZbozi>();
+            List<TabDokladyZbozi> expeditions = new List<TabDokladyZbozi>();
             List<TabDokladyZbozi> invoices = new List<TabDokladyZbozi>();
 
             foreach (int periodId in periods.Rows.Select(q => q.Row.ID))
@@ -418,6 +419,10 @@ namespace DF.Helios.HelperAPI.Controllers
                 //get all eps in period
                 var resp = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/25?center=100&period={periodId}&select=TabDokladyZbozi.TerminDodavkyVydej,TabDokladyZbozi.NavaznaObjednavka,TabDokladyZbozi.PopisDodavky&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
                 eps.AddRange(resp.Rows.Select(q => q.Row));
+
+                //get all expeditions documents
+                var expedictionsDocs = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/11827?center=100&period={periodId}&select=TabDokladyZbozi.TerminDodavkyVydej,TabDokladyZbozi.NavaznaObjednavka,TabDokladyZbozi.PopisDodavky&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
+                expeditions.AddRange(expedictionsDocs.Rows.Select(q => q.Row));
 
                 //now get all invoices in period
                 var relatedInvoices = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/29?period={periodId}&select=TabDokladyZbozi.NavaznaObjednavka&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
@@ -443,6 +448,8 @@ namespace DF.Helios.HelperAPI.Controllers
                 else
                 {
                     var ep = eps.FirstOrDefault(q => q.EshopOrderId == orderNumber);
+                    var expdoc = expeditions.FirstOrDefault(q => q.EshopOrderId == orderNumber);
+                    //this._logger.LogInformation($"expdoc:{System.Text.Json.JsonSerializer.Serialize(expdoc)}");
                     if (ep == null)
                     {
                         result.Add(new OrderInfo() { OrderEshopId = orderNumber, Status = "ONF", ExpeditionDate = null });
@@ -453,10 +460,10 @@ namespace DF.Helios.HelperAPI.Controllers
                         {
                             result.Add(new OrderInfo() { OrderEshopId = orderNumber, Status = "Storno", ExpeditionDate = null });
                         }
-                        else if (!string.IsNullOrWhiteSpace(ep.DeliveryDateRaw))
+                        else if (expdoc != null && !string.IsNullOrWhiteSpace(expdoc.DeliveryDateRaw))
                         {
                             //EP a máme datum dodávky-> Expedováno pokud je datum shodný a větší, bude expedování pokud datum -1                            
-                            var dto = DateTimeOffset.Parse(ep.DeliveryDateRaw);
+                            var dto = DateTimeOffset.Parse(expdoc.DeliveryDateRaw);
                             if (dto.LocalDateTime.Date <= DateTime.Now.Date)
                             {
                                 result.Add(new OrderInfo() { OrderEshopId = orderNumber, Status = "Expedováno", ExpeditionDate = dto.LocalDateTime.Date });
