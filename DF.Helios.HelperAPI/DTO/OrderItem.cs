@@ -34,11 +34,15 @@ namespace DF.Helios.HelperAPI.DTO
         public decimal VatRate { get; set; }
 
         [HeliosName("TabPohybyZbozi.ZamknoutCenu")]
-        public bool LockPrine {get {return true;}}
+        public bool LockPrine { get { return true; } }
 
         /// <summary>
         /// Line item discount in decimal format, 0.10 for 10% (original price 50, result price in PriceWithoutVAT 45)
         /// </summary>
+        [HeliosName("TabPohybyZbozi.SlevaZboKmen")]
         public decimal Discount { get; set; }
+
+        [HeliosName("TabPohybyZbozi.NastaveniSlevaZboKmen")]
+        public int DiscountType { get; set; } = 2;
     }
 }
