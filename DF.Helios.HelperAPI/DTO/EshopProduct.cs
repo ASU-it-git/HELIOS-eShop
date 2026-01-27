@@ -67,8 +67,16 @@ namespace DF.Helios.HelperAPI.DTO
 
         public decimal? _MOC { get; set; }
 
+        public decimal? _CenaBasicR { get; set; }
+        public decimal? _CenaBronzeR { get; set; }
+        public decimal? _CenaSilverR { get; set; }
+        public decimal? _CenaGoldR { get; set; }
 
-
+        public bool? _RSlevaBasic { get; set; }
+        public bool? _RSlevaBronze { get; set; }
+        public bool? _RSlevaSilver { get; set; }
+        public bool? _RSlevaGold { get; set; }
+        
         public bool _ADR { get; set; }
         public bool? _GaranceCeny { get; set; }
 

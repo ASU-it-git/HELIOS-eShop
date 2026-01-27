@@ -173,6 +173,30 @@ namespace DF.Helios.HelperAPI.Helios.DTO
         [JsonPropertyName("TabKmenZbozi._MOC")]
         public decimal? _MOC { get; set; }
 
+        [JsonPropertyName("TabKmenZbozi._CenaBasicR")]
+        public decimal? _CenaBasicR { get; set; }
+
+        [JsonPropertyName("TabKmenZbozi._CenaBronzeR")]
+        public decimal? _CenaBronzeR { get; set; }
+
+        [JsonPropertyName("TabKmenZbozi._CenaSilverR")]
+        public decimal? _CenaSilverR { get; set; }
+
+        [JsonPropertyName("TabKmenZbozi._CenaGoldR")]
+        public decimal? _CenaGoldR { get; set; }
+
+        [JsonPropertyName("TabKmenZbozi._RSlevaBasic")]
+        public bool? _RSlevaBasic { get; set; }
+        [JsonPropertyName("TabKmenZbozi._RSlevaBronze")]
+        public bool? _RSlevaBronze { get; set; }
+        [JsonPropertyName("TabKmenZbozi._RSlevaSilver")]
+        public bool? _RSlevaSilver { get; set; }
+        [JsonPropertyName("TabKmenZbozi._RSlevaGold")]
+        public bool? _RSlevaGold { get; set; }
+        /*
+        _RSlevaBasic / _RSlevaBronze / _RSlevaSilver / _RSlevaGold
+        */
+
     }
 
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using DF.Helios.HelperAPI.DTO;
 using DF.Helios.HelperAPI.Helios.DTO;
@@ -75,6 +76,26 @@ namespace DF.Helios.HelperAPI.BL
                 }
             }
             return data;
+        }
+
+        /// <summary>
+        /// Construct select param value for helios query from DTO object where JsonPropertyName attribute is used on properties
+        /// </summary>
+        /// <param name="dtoType">object type to extract</param>
+        /// <returns>strinng with values separated with commas</returns>
+        public static string ToSelectParamsFromJsonPropertyName(this Type dtoType)
+        {
+            List<string> props = new List<string>();
+            foreach (var property in dtoType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                var attribute = property.GetCustomAttribute(typeof(JsonPropertyNameAttribute));
+                if (attribute != null)
+                {
+                    JsonPropertyNameAttribute typedAttribute = attribute as JsonPropertyNameAttribute;
+                    props.Add(typedAttribute.Name);
+                }
+            }
+            return string.Join(",", props);
         }
     }
 }
