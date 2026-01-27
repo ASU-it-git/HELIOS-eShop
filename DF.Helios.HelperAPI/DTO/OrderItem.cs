@@ -44,5 +44,10 @@ namespace DF.Helios.HelperAPI.DTO
 
         [HeliosName("TabPohybyZbozi.NastaveniSlevaZboKmen")]
         public int DiscountType { get; set; } = 2;
+
+        [HeliosName("TabPohybyZbozi.TerminSlevaProc")]
+        public decimal TemporaryDiscountPercent { get; set; } = 0;
+        [HeliosName("TabPohybyZbozi.SlevaCastka")]
+        public decimal DiscountAmount { get; set; } = 0;
     }
 }
