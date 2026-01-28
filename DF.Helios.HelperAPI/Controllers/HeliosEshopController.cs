@@ -103,6 +103,11 @@ namespace DF.Helios.HelperAPI.Controllers
 
                 return Ok(id);
             }
+            catch (HeliosAuthException hex)
+            {
+                this._logger.LogError(hex, hex.Message);
+                return StatusCode(502, $"Auth error with helios API - {hex.Message}");
+            }
             catch (Exception ex)
             {
                 this._logger.LogError(ex, "Error creating customer");
@@ -128,6 +133,11 @@ namespace DF.Helios.HelperAPI.Controllers
                 await this.UpdateContact(editCustomer);
 
                 return Ok(true);
+            }
+            catch (HeliosAuthException hex)
+            {
+                this._logger.LogError(hex, hex.Message);
+                return StatusCode(502, $"Auth error with helios API - {hex.Message}");
             }
             catch (Exception ex)
             {
@@ -206,6 +216,11 @@ namespace DF.Helios.HelperAPI.Controllers
 
                 return Ok(resp.Id);
             }
+            catch (HeliosAuthException hex)
+            {
+                this._logger.LogError(hex, hex.Message);
+                return StatusCode(502, $"Auth error with helios API - {hex.Message}");
+            }
             catch (HttpRequestException hex)
             {
                 this._logger.LogError(hex, $"Error placing order - {hex.HttpRequestError}");
@@ -256,6 +271,11 @@ namespace DF.Helios.HelperAPI.Controllers
                     DefaultPayment = q.Row.DefaultPayment
                 }));
             }
+            catch (HeliosAuthException hex)
+            {
+                this._logger.LogError(hex, hex.Message);
+                return StatusCode(502, $"Auth error with helios API - {hex.Message}");
+            }
             catch (Exception ex)
             {
                 this._logger.LogError(ex, "Error retrieving data");
@@ -275,7 +295,6 @@ namespace DF.Helios.HelperAPI.Controllers
         [HttpGet("stocks")]
         [ProducesResponseType(typeof(List<StockLevelDto>), 200)]
         [ProducesResponseType(typeof(string), 500)]
-
         public async Task<IActionResult> GetStockLevels()
         {
             try
@@ -305,6 +324,11 @@ namespace DF.Helios.HelperAPI.Controllers
                 }
                 */
                 return Ok(result);
+            }
+            catch (HeliosAuthException hex)
+            {
+                this._logger.LogError(hex, hex.Message);
+                return StatusCode(502, $"Auth error with helios API - {hex.Message}");
             }
             catch (Exception ex)
             {
@@ -348,6 +372,11 @@ namespace DF.Helios.HelperAPI.Controllers
 
                 return Ok(resp.Rows.Select(q => new OrderStatus() { EshopOrderId = q.Row.EshopOrderId, OrderID = q.Row.OrderID, OrderStatusCode = orderStates[q.Row.OrderStatusCode] }));
             }
+            catch (HeliosAuthException hex)
+            {
+                this._logger.LogError(hex, hex.Message);
+                return StatusCode(502, $"Auth error with helios API - {hex.Message}");
+            }
             catch (Exception ex)
             {
                 this._logger.LogError(ex, "Error retrieving order states");
@@ -368,15 +397,28 @@ namespace DF.Helios.HelperAPI.Controllers
         [ProducesResponseType(typeof(string), 500)]
         public async Task<IActionResult> RequestOrderStates([FromBody] List<string> eshopOrdersIds)
         {
-            Dictionary<string, string> result = new Dictionary<string, string>();
-            if (eshopOrdersIds == null || eshopOrdersIds.Count == 0)
+            try
             {
+                Dictionary<string, string> result = new Dictionary<string, string>();
+                if (eshopOrdersIds == null || eshopOrdersIds.Count == 0)
+                {
+                    return Ok(result);
+                }
+
+                result = (await this.GenerateOrderStatuses(eshopOrdersIds)).ToDictionary(k => k.OrderEshopId, v => v.Status);
+
                 return Ok(result);
             }
-
-            result = (await this.GenerateOrderStatuses(eshopOrdersIds)).ToDictionary(k => k.OrderEshopId, v => v.Status);
-
-            return Ok(result);
+            catch (HeliosAuthException hex)
+            {
+                this._logger.LogError(hex, hex.Message);
+                return StatusCode(502, $"Auth error with helios API - {hex.Message}");
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error retrieving order states");
+                return StatusCode(500, $"An error occurred while retrieving order states\n\n{ex.ToString()}");
+            }
         }
 
         /// <summary>
@@ -391,15 +433,28 @@ namespace DF.Helios.HelperAPI.Controllers
         [ProducesResponseType(typeof(string), 500)]
         public async Task<IActionResult> RequestOrderStatesWithExpDate([FromBody] List<string> eshopOrdersIds)
         {
-            Dictionary<string, OrderInfo> result = new Dictionary<string, OrderInfo>();
-            if (eshopOrdersIds == null || eshopOrdersIds.Count == 0)
+            try
             {
+                Dictionary<string, OrderInfo> result = new Dictionary<string, OrderInfo>();
+                if (eshopOrdersIds == null || eshopOrdersIds.Count == 0)
+                {
+                    return Ok(result);
+                }
+
+                result = (await this.GenerateOrderStatuses(eshopOrdersIds)).ToDictionary(k => k.OrderEshopId, v => v);
+
                 return Ok(result);
             }
-
-            result = (await this.GenerateOrderStatuses(eshopOrdersIds)).ToDictionary(k => k.OrderEshopId, v => v);
-
-            return Ok(result);
+            catch (HeliosAuthException hex)
+            {
+                this._logger.LogError(hex, hex.Message);
+                return StatusCode(502, $"Auth error with helios API - {hex.Message}");
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error retrieving order states (request-order-states2)");
+                return StatusCode(500, $"An error occurred while retrieving order states (request-order-states2)\n\n{ex.ToString()}");
+            }
         }
 
         private async Task<List<OrderInfo>> GenerateOrderStatuses(List<string> eshopOrdersIds)
@@ -499,17 +554,30 @@ namespace DF.Helios.HelperAPI.Controllers
         [ProducesResponseType(typeof(string), 500)]
         public async Task<IActionResult> StornoOrder([FromBody] StornoRequest payload)
         {
-            if (payload == null) { return StatusCode(400, "Payload not provided"); }
-            if (string.IsNullOrWhiteSpace(payload.EshopID)) { return StatusCode(400, "EshopID is mandatory attribute"); }
             try
             {
-                return StatusCode(500, $"Order storno for {payload.EshopID} failed - not implemented yet");
-                //return Ok();
+                if (payload == null) { return StatusCode(400, "Payload not provided"); }
+                if (string.IsNullOrWhiteSpace(payload.EshopID)) { return StatusCode(400, "EshopID is mandatory attribute"); }
+                try
+                {
+                    return StatusCode(500, $"Order storno for {payload.EshopID} failed - not implemented yet");
+                    //return Ok();
+                }
+                catch (Exception ex)
+                {
+                    this._logger.LogError(ex, $"Order storno for {payload.EshopID} failed - {ex.Message}");
+                    return StatusCode(500, $"Order storno for {payload.EshopID} failed - {ex.Message}");
+                }
+            }
+            catch (HeliosAuthException hex)
+            {
+                this._logger.LogError(hex, hex.Message);
+                return StatusCode(502, $"Auth error with helios API - {hex.Message}");
             }
             catch (Exception ex)
             {
-                this._logger.LogError(ex, $"Order storno for {payload.EshopID} failed - {ex.Message}");
-                return StatusCode(500, $"Order storno for {payload.EshopID} failed - {ex.Message}");
+                this._logger.LogError(ex, "Error setting order storno state");
+                return StatusCode(500, $"An error occurred while setting order storno state\n\n{ex.ToString()}");
             }
         }
 
@@ -554,6 +622,11 @@ namespace DF.Helios.HelperAPI.Controllers
                 }
 
                 return Ok(result);
+            }
+            catch (HeliosAuthException hex)
+            {
+                this._logger.LogError(hex, hex.Message);
+                return StatusCode(502, $"Auth error with helios API - {hex.Message}");
             }
             catch (Exception ex)
             {
@@ -671,6 +744,7 @@ namespace DF.Helios.HelperAPI.Controllers
                         }
                     }
                 }
+                catch (HeliosAuthException) { throw; }
                 catch (Exception ex)
                 {
                     this._logger.LogError(ex, "Product prices composition failed");
@@ -691,6 +765,7 @@ namespace DF.Helios.HelperAPI.Controllers
                         }
                     }
                 }
+                catch (HeliosAuthException) { throw; }
                 catch (Exception ex)
                 {
                     this._logger.LogError(ex, "Product discounts composition failed");
@@ -713,6 +788,7 @@ namespace DF.Helios.HelperAPI.Controllers
                     var variantsHeliosList = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<ParameterReferences_hvw_ANStVarianty>>($"api/v1/browses/data/{this._settings.DbName}/hvw_ANStVarianty?select=hvw_ANStVarianty.vyssi,hvw_ANStVarianty.nizsi,hvw_ANStVarianty.IDParametr");
                     parameterVariants = variantsHeliosList.Rows.GroupBy(q => q.Row.ParameterId).ToDictionary(k => k.Key ?? -1, v => v.Select(q => q.Row).ToList());
                 }
+                catch (HeliosAuthException) { throw; }
                 catch (Exception ex)
                 {
                     this._logger.LogError(ex, "Product variants by param get failed");
@@ -777,6 +853,7 @@ namespace DF.Helios.HelperAPI.Controllers
                         }
                     }
                 }
+                catch (HeliosAuthException) { throw; }
                 catch (Exception ex)
                 {
                     this._logger.LogError(ex, "Alternative product composition failed");
@@ -812,6 +889,7 @@ namespace DF.Helios.HelperAPI.Controllers
                         }
                     }
                 }
+                catch (HeliosAuthException) { throw; }
                 catch (Exception ex)
                 {
                     this._logger.LogError(ex, "Relative product composition failed");
@@ -822,6 +900,11 @@ namespace DF.Helios.HelperAPI.Controllers
 
 
                 return Ok(result);
+            }
+            catch (HeliosAuthException hex)
+            {
+                this._logger.LogError(hex, hex.Message);
+                return StatusCode(502, $"Auth error with helios API - {hex.Message}");
             }
             catch (Exception ex)
             {
