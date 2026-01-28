@@ -39,10 +39,11 @@ namespace DF.Helios.HelperAPI.Services
         /// <summary>
         /// Ensures HTTP connection and obtains Bearer token using username and password.
         /// </summary>
-        private async Task EnsureHttpConnection()
+        /// <param name="force">true if omit saved token</param>
+        private async Task EnsureHttpConnection(bool force)
         {
             // Check if the bearer token is already set and not empty
-            if (!string.IsNullOrEmpty(_bearerToken) && DateTime.Now < this._tokenValidTill)
+            if (!force && !string.IsNullOrEmpty(_bearerToken) && DateTime.Now < this._tokenValidTill)
             {
                 return;
             }
@@ -102,15 +103,18 @@ namespace DF.Helios.HelperAPI.Services
         /// <param name="endpoint">url to call</param>
         public async Task<TResponse> CallProtectedApiAsync<TResponse>(string endpoint)
         {
-            await EnsureHttpConnection();
+            await EnsureHttpConnection(false);
+
             int retrycounter = 0;
+            HttpResponseMessage? response = null;
+
             while (retrycounter < 5)
             {
                 try
                 {
                     var realUrl = new Uri(_httpClient.BaseAddress, endpoint);
                     this._logger.LogInformation("Calling protected API endpoint: {realUrl}", realUrl);
-                    var response = await _httpClient.GetAsync(endpoint);
+                    response = await _httpClient.GetAsync(endpoint);
                     this._logger.LogDebug("call done");
 
                     response.EnsureSuccessStatusCode();
@@ -124,11 +128,19 @@ namespace DF.Helios.HelperAPI.Services
                         retrycounter++;
                         this._logger.LogWarning($"Auth call failed with http 401 [{retrycounter} times]");
                         await Task.Delay(500);
-                        await EnsureHttpConnection();
+                        await EnsureHttpConnection(true);
                     }
                     else
                     {
-                        throw new Exception($"Authorization failed with status code {httpex.StatusCode}");
+                        if (response != null)
+                        {
+                            throw new Exception($"Http Exception when calling Helios.GET {response.StatusCode}:{await response.Content.ReadAsStringAsync()}", httpex);
+                        }
+                        else
+                        {
+                            throw new Exception($"Http Exception when calling Helios.GET", httpex);
+                        }
+
                     }
                 }
             }
@@ -142,11 +154,11 @@ namespace DF.Helios.HelperAPI.Services
         /// <param name="payload">dto to transfer</param>
         public async Task<TResponse> PostToProtectedApiAsync<TRequest, TResponse>(string endpoint, TRequest payload)
         {
-            await EnsureHttpConnection();
+            await EnsureHttpConnection(false);
 
             int retrycounter = 0;
-
             HttpResponseMessage? response = null;
+
             while (retrycounter < 5)
             {
                 try
@@ -172,14 +184,19 @@ namespace DF.Helios.HelperAPI.Services
                         retrycounter++;
                         this._logger.LogWarning($"Auth call failed with http 401 [{retrycounter} times]");
                         await Task.Delay(500);
-                        await EnsureHttpConnection();
+                        await EnsureHttpConnection(true);
                     }
                     else
                     {
-                        throw new Exception($"Authorization failed with status code {httpex.StatusCode}");
+                        if (response != null)
+                        {
+                            throw new Exception($"Http Exception when calling Helios.POST {response.StatusCode}:{await response.Content.ReadAsStringAsync()}", httpex);
+                        }
+                        else
+                        {
+                            throw new Exception($"Http Exception when calling Helios.POST", httpex);
+                        }
                     }
-
-                    throw new Exception($"Http Exception {response.StatusCode}:{await response.Content.ReadAsStringAsync()}", httpex);
                 }
             }
             throw new HeliosAuthException($"Helios Post call Failed {retrycounter}x times in row");
@@ -193,14 +210,13 @@ namespace DF.Helios.HelperAPI.Services
         public async Task<TResponse> PutToProtectedApiAsync<TRequest, TResponse>(string endpoint, TRequest payload)
         {
             HttpResponseMessage? response = null;
-
             int retrycounter = 0;
 
             while (retrycounter < 5)
             {
                 try
                 {
-                    await EnsureHttpConnection();
+                    await EnsureHttpConnection(false);
 
 
                     var realUrl = new Uri(_httpClient.BaseAddress, endpoint);
@@ -224,14 +240,19 @@ namespace DF.Helios.HelperAPI.Services
                         retrycounter++;
                         this._logger.LogWarning($"Auth call failed with http 401 [{retrycounter} times]");
                         await Task.Delay(500);
-                        await EnsureHttpConnection();
+                        await EnsureHttpConnection(true);
                     }
                     else
                     {
-                        throw new Exception($"Authorization failed with status code {httpex.StatusCode}");
+                        if (response != null)
+                        {
+                            throw new Exception($"Http Exception when calling Helios.PUT {response.StatusCode}:{await response.Content.ReadAsStringAsync()}", httpex);
+                        }
+                        else
+                        {
+                            throw new Exception($"Http Exception when calling Helios.PUT", httpex);
+                        }
                     }
-
-                    throw new Exception($"Http Exception {response.StatusCode}:{await response.Content.ReadAsStringAsync()}", httpex);
                 }
             }
             throw new HeliosAuthException($"Helios Put call Failed {retrycounter}x times in row");
