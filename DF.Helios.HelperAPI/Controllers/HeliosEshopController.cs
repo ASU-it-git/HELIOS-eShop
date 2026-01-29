@@ -389,13 +389,14 @@ namespace DF.Helios.HelperAPI.Controllers
         /// Get all order statuses - requested orders are identified by its eshop number
         /// </summary>
         /// <param name="eshopOrdersIds">list of order ids to get their status</param>
+        /// <param name="costCenter">cost center to use in document queries</param>
         /// <returns>Dictionary of eshop id:status</returns>
         /// <response code="200">Returns Dictionary of eshop id:status</response>
         /// <response code="500">If there was an error retrieving order states</response>
-        [HttpPost("request-order-states")]
+        [HttpPost("request-order-states/{costCenter?}")]
         [ProducesResponseType(typeof(Dictionary<string, string>), 200)]
         [ProducesResponseType(typeof(string), 500)]
-        public async Task<IActionResult> RequestOrderStates([FromBody] List<string> eshopOrdersIds)
+        public async Task<IActionResult> RequestOrderStates([FromBody] List<string> eshopOrdersIds, [FromRoute] string? costCenter = "100")
         {
             try
             {
@@ -405,7 +406,7 @@ namespace DF.Helios.HelperAPI.Controllers
                     return Ok(result);
                 }
 
-                result = (await this.GenerateOrderStatuses(eshopOrdersIds)).ToDictionary(k => k.OrderEshopId, v => v.Status);
+                result = (await this.GenerateOrderStatuses(eshopOrdersIds, costCenter)).ToDictionary(k => k.OrderEshopId, v => v.Status);
 
                 return Ok(result);
             }
@@ -425,13 +426,14 @@ namespace DF.Helios.HelperAPI.Controllers
         /// Get all order statuses - requested orders are identified by its eshop number
         /// </summary>
         /// <param name="eshopOrdersIds">list of order ids to get their status</param>
+        /// <param name="costCenter">cost center to use in document queries</param>
         /// <returns>Dictionary of eshop id:status</returns>
         /// <response code="200">Returns Dictionary of eshop id:status</response>
         /// <response code="500">If there was an error retrieving order states</response>
-        [HttpPost("request-order-states2")]
+        [HttpPost("request-order-states2/{costCenter?}")]
         [ProducesResponseType(typeof(Dictionary<string, OrderInfo>), 200)]
         [ProducesResponseType(typeof(string), 500)]
-        public async Task<IActionResult> RequestOrderStatesWithExpDate([FromBody] List<string> eshopOrdersIds)
+        public async Task<IActionResult> RequestOrderStatesWithExpDate([FromBody] List<string> eshopOrdersIds, [FromRoute] string? costCenter = "100")
         {
             try
             {
@@ -441,7 +443,7 @@ namespace DF.Helios.HelperAPI.Controllers
                     return Ok(result);
                 }
 
-                result = (await this.GenerateOrderStatuses(eshopOrdersIds)).ToDictionary(k => k.OrderEshopId, v => v);
+                result = (await this.GenerateOrderStatuses(eshopOrdersIds, costCenter)).ToDictionary(k => k.OrderEshopId, v => v);
 
                 return Ok(result);
             }
@@ -457,7 +459,7 @@ namespace DF.Helios.HelperAPI.Controllers
             }
         }
 
-        private async Task<List<OrderInfo>> GenerateOrderStatuses(List<string> eshopOrdersIds)
+        private async Task<List<OrderInfo>> GenerateOrderStatuses(List<string> eshopOrdersIds, string costCenter)
         {
             List<OrderInfo> result = new List<OrderInfo>();
 
@@ -472,11 +474,11 @@ namespace DF.Helios.HelperAPI.Controllers
             foreach (int periodId in periods.Rows.Select(q => q.Row.ID))
             {
                 //get all eps in period
-                var resp = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/25?center=100&period={periodId}&select=TabDokladyZbozi.TerminDodavkyVydej,TabDokladyZbozi.NavaznaObjednavka,TabDokladyZbozi.PopisDodavky&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
+                var resp = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/25?center={costCenter}&period={periodId}&select=TabDokladyZbozi.TerminDodavkyVydej,TabDokladyZbozi.NavaznaObjednavka,TabDokladyZbozi.PopisDodavky&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
                 eps.AddRange(resp.Rows.Select(q => q.Row));
 
                 //get all expeditions documents
-                var expedictionsDocs = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/11827?center=100&period={periodId}&select=TabDokladyZbozi.TerminDodavkyVydej,TabDokladyZbozi.NavaznaObjednavka,TabDokladyZbozi.PopisDodavky&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
+                var expedictionsDocs = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/11827?center={costCenter}&period={periodId}&select=TabDokladyZbozi.TerminDodavkyVydej,TabDokladyZbozi.NavaznaObjednavka,TabDokladyZbozi.PopisDodavky&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
                 expeditions.AddRange(expedictionsDocs.Rows.Select(q => q.Row));
 
                 //now get all invoices in period

@@ -85,7 +85,8 @@ public class NewOrderDto
                 { 7, "platební kartou" },
                 { 8, "payment order" },
                 { 9, "zálohově" },
-                { 11, "na fakturu se splatností" }
+                { 11, "na fakturu se splatností" },
+                { 12, "platební brána - online" }
             };
 
             return paymentTypes[this.PaymentTypeId];
