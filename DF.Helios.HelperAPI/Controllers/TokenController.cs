@@ -5,7 +5,9 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using DF.Helios.HelperAPI.BO;
+using DF.Helios.HelperAPI.Settings;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 namespace DF.Helios.HelperAPI.Controllers
@@ -14,11 +16,17 @@ namespace DF.Helios.HelperAPI.Controllers
     [Route("[controller]")]
     public class TokenController : ControllerBase
     {
+        private readonly HeliosApiSettings _settings;
+        public TokenController(IOptions<HeliosApiSettings> settings)
+        {
+            this._settings = settings.Value;
+        }
+
         [HttpPost]
         public IActionResult GetToken([FromBody] LoginRequest request)
         {
             // validate username/password here
-            if (request.Username != "eshop" || request.Password != "W9t!pA3r#LzQ8u")
+            if (request.Username != this._settings.ThisApiUser || request.Password != this._settings.ThisApiPassword)
                 return Unauthorized();
 
             var tokenHandler = new JwtSecurityTokenHandler();
