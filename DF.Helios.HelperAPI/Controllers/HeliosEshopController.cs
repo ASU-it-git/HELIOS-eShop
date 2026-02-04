@@ -532,7 +532,7 @@ namespace DF.Helios.HelperAPI.Controllers
                             }
                             else
                             {
-                                result.Add(new OrderInfo() { OrderEshopId = orderNumber, Status = "Vyřizuje se", ExpeditionDate = dto.LocalDateTime.Date });
+                                result.Add(new OrderInfo() { OrderEshopId = orderNumber, Status = "Připraveno k expedici", ExpeditionDate = dto.LocalDateTime.Date });
                             }
                         }
                         else
