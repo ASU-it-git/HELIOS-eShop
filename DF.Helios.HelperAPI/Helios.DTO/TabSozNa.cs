@@ -10,7 +10,7 @@ namespace DF.Helios.HelperAPI.Helios.DTO
             get; set;
         }
         [JsonPropertyName("TabSozNa.CenovaUroven")]
-        public int CenovaUroven
+        public int? CenovaUroven
         {
             get; set;
         }

@@ -7,7 +7,7 @@ namespace DF.Helios.HelperAPI.DTO
 {
     public class ProductDiscount
     {
-        public int PriceLevelId { get; set; }
+        public int? PriceLevelId { get; set; }
         public int DiscountId { get; set; }
     }
 }

@@ -13,6 +13,8 @@ namespace DF.Helios.HelperAPI.DTO
         public int ID { get; set; }
         public string PriceLevelName { get; set; }
 
+        public decimal? DiscountAmount { get; set; }
+
         /// <summary>
         /// Temporary discounts for product
         /// </summary>
