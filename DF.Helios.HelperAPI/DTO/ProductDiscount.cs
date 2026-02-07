@@ -9,5 +9,6 @@ namespace DF.Helios.HelperAPI.DTO
     {
         public int? PriceLevelId { get; set; }
         public int DiscountId { get; set; }
+        public decimal? DiscountAmount { get; set; }
     }
 }

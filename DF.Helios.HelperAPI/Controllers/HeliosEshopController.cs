@@ -720,6 +720,9 @@ namespace DF.Helios.HelperAPI.Controllers
                         }
                     }
 
+                    // another discounts
+                    var anotherDiscounts = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabSOZNaSlevy>>($"api/v1/browses/data/{this._settings.DbName}/768?select={typeof(TabSOZNaSlevy).ToSelectParamsFromJsonPropertyName()}");
+
                     HeliosListResponseDto<TabSozNa> discounts;
                     //discounts
                     try
@@ -731,10 +734,17 @@ namespace DF.Helios.HelperAPI.Controllers
                             var parent = result.FirstOrDefault(q => q.ID == discount.Row.IDKmenZbo);
                             if (parent != null)
                             {
+                                decimal? discountAmount = null;
+                                var relatedAnotherDiscount = anotherDiscounts.Rows.FirstOrDefault(q => q.Row.IDParent == discount.Row.ID);
+                                if (relatedAnotherDiscount != null)
+                                {
+                                    discountAmount = relatedAnotherDiscount.Row.DiscountValue;
+                                }
                                 parent.Discounts.Add(new ProductDiscount()
                                 {
                                     DiscountId = discount.Row.IDSoz,
-                                    PriceLevelId = discount.Row.CenovaUroven
+                                    PriceLevelId = discount.Row.CenovaUroven,
+                                    DiscountAmount = discountAmount
                                 });
                             }
                         }
@@ -746,8 +756,7 @@ namespace DF.Helios.HelperAPI.Controllers
                         throw new Exception("Product discounts composition failed", ex);
                     }
 
-                    // another discounts
-                    var anotherDiscounts = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabSOZNaSlevy>>($"api/v1/browses/data/{this._settings.DbName}/768?select={typeof(TabSOZNaSlevy).ToSelectParamsFromJsonPropertyName()}");
+
 
                     foreach (var productPrices in heliosPrices.Rows.GroupBy(q => q.Row.ProductBaseId))
                     {
@@ -758,17 +767,6 @@ namespace DF.Helios.HelperAPI.Controllers
                             List<PriceDto> prices = [];
                             foreach (var singlePrice in productPrices)
                             {
-                                decimal? discountAmount = null;
-                                var discountdefinition = discounts.Rows.FirstOrDefault(q => q.Row.IDKmenZbo == parent.ID);
-                                if (discountdefinition != null)
-                                {
-                                    var relatedAnotherDiscount = anotherDiscounts.Rows.FirstOrDefault(q => q.Row.IDParent == discountdefinition.Row.ID);
-                                    if (relatedAnotherDiscount != null)
-                                    {
-                                        discountAmount = relatedAnotherDiscount.Row.DiscountValue;
-                                    }
-                                }
-
                                 prices.Add(new PriceDto()
                                 {
                                     ID = priceLevels.Rows.First(q => q.Row.PriceLevelID == singlePrice.Row.PriceLevelId).Row.ID,
@@ -776,8 +774,7 @@ namespace DF.Helios.HelperAPI.Controllers
                                     PriceWithoutVAT = singlePrice.Row.VatInfo,
                                     PriceLevelID = singlePrice.Row.PriceLevelId,
                                     PriceLevelName = priceLevels.Rows.First(q => q.Row.PriceLevelID == singlePrice.Row.PriceLevelId).Row.PriceLevelName,
-                                    TemporaryPrices = tempDiscounts.Where(q => q.PriceLevelId == singlePrice.Row.ID).ToList(),
-                                    DiscountAmount = discountAmount
+                                    TemporaryPrices = tempDiscounts.Where(q => q.PriceLevelId == singlePrice.Row.ID).ToList()
                                 });
                             }
                             parent.Prices = prices;
@@ -791,9 +788,6 @@ namespace DF.Helios.HelperAPI.Controllers
                     this._logger.LogError(ex, "Product prices composition failed");
                     throw new Exception("Product prices composition failed", ex);
                 }
-
-
-
 
 
                 //add parameters
