@@ -740,12 +740,15 @@ namespace DF.Helios.HelperAPI.Controllers
                                 {
                                     discountAmount = relatedAnotherDiscount.Row.DiscountValue;
                                 }
-                                parent.Discounts.Add(new ProductDiscount()
+                                if (!(discount.Row.CenovaUroven == null && discountAmount == null))
                                 {
-                                    DiscountId = discount.Row.IDSoz,
-                                    PriceLevelId = discount.Row.CenovaUroven,
-                                    DiscountAmount = discountAmount
-                                });
+                                    parent.Discounts.Add(new ProductDiscount()
+                                    {
+                                        DiscountId = discount.Row.IDSoz,
+                                        PriceLevelId = discount.Row.CenovaUroven,
+                                        DiscountAmount = discountAmount
+                                    });
+                                }
                             }
                         }
                     }
