@@ -64,6 +64,33 @@ namespace DF.Helios.HelperAPI.Controllers
         }
 
         /// <summary>
+        /// Test endpoint to list-out all files in invoices shared directory
+        /// </summary>
+        /// <param name="fileName">filename to delete</param>
+        /// <returns>list of filenames in dir</returns>
+        [HttpDelete("delete-file")]
+        [ProducesResponseType(200)]
+        public IActionResult DeleteFileByName([FromBody] string fileName)
+        {
+            if (System.IO.File.Exists(Path.Combine(this._settings.FileBaseUnc, fileName)))
+            {
+                try
+                {
+                    System.IO.File.Delete(Path.Combine(this._settings.FileBaseUnc, fileName));
+                    return Ok();
+                }
+                catch (Exception ex)
+                {
+                    return StatusCode(500, $"Failed to delete file {fileName} - {ex.Message}\n\n{ex}");
+                }
+            }
+            else
+            {
+                return StatusCode(404, $"File {fileName} not found");
+            }
+        }
+
+        /// <summary>
         /// Get file by name
         /// </summary>
         /// <param name="filename">filename to get</param>
