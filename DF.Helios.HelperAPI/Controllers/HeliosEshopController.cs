@@ -505,7 +505,7 @@ namespace DF.Helios.HelperAPI.Controllers
                 eps.AddRange(resp.Rows.Select(q => q.Row));
 
                 //get all expeditions documents
-                var expedictionsDocs = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/11827?center={costCenter}&period={periodId}&select=TabDokladyZbozi.TerminDodavkyVydej,TabDokladyZbozi.NavaznaObjednavka,TabDokladyZbozi.PopisDodavky&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
+                var expedictionsDocs = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabDokladyZbozi>>($"api/v1/browses/data/{this._settings.DbName}/18?center={costCenter}&period={periodId}&select=TabDokladyZbozi.TerminDodavkyVydej,TabDokladyZbozi.NavaznaObjednavka,TabDokladyZbozi.PopisDodavky&filter=TabDokladyZbozi.NavaznaObjednavka in ({string.Join(",", eshopOrdersIds.Select(q => $"'{q}'"))})");
                 expeditions.AddRange(expedictionsDocs.Rows.Select(q => q.Row));
 
                 //now get all invoices in period
