@@ -114,6 +114,34 @@ namespace DF.Helios.HelperAPI.Controllers
         /// <summary>
         /// Create customer (organization with contact or self-contatct org for non business users) in helios
         /// </summary>
+        /// <param name="payload">DTO object with customer data</param>
+        /// <response code="200">converting customer (organization) data</response>
+        /// <response code="500">If there was an error converting customer</response>
+        [HttpPatch("convert-customer")]
+        [ProducesResponseType(typeof(UpdateCustomerDto), 200)]
+        [ProducesResponseType(typeof(string), 500)]
+        public async Task<IActionResult> ConvertCustomer2NewEshop([FromBody] CustomerConvertReq payload)
+        {
+            try
+            {
+                this._logger.LogInformation($"Payload:Request:convert-customer:{System.Text.Json.JsonSerializer.Serialize(payload, new JsonSerializerOptions() { WriteIndented = false })}");
+                return Ok(await this.ChangeCustomer4NewEshop(payload));
+            }
+            catch (HeliosAuthException hex)
+            {
+                this._logger.LogError(hex, hex.Message);
+                return StatusCode(502, $"Auth error with helios API - {hex.Message}");
+            }
+            catch (Exception ex)
+            {
+                this._logger.LogError(ex, "Error creating customer");
+                return StatusCode(500, $"An error occurred while creating customer\n\n{ex.ToString()}");
+            }
+        }
+
+        /// <summary>
+        /// Create customer (organization with contact or self-contatct org for non business users) in helios
+        /// </summary>
         /// <param name="newCustomer">DTO object with customer data</param>
         /// <response code="200">new customer info</response>
         /// <response code="500">If there was an error creating customer</response>
@@ -292,7 +320,7 @@ namespace DF.Helios.HelperAPI.Controllers
 
                 return Ok(rawdata.Rows.Select(q => new UserChangeDto()
                 {
-                    ID = q.Row.ID,
+                    ID = q.Row.OrgId ?? -1,
                     PriceLevel = q.Row.PriceLevel,
                     DiscountId = q.Row.Discount,
                     DefaultPayment = q.Row.DefaultPayment
@@ -410,6 +438,8 @@ namespace DF.Helios.HelperAPI.Controllers
                 return StatusCode(500, $"An error occurred while retrieving order states\n\n{ex.ToString()}");
             }
         }
+
+
 
 
         /// <summary>
@@ -975,6 +1005,7 @@ namespace DF.Helios.HelperAPI.Controllers
                     { "TabCisOrg.Misto", editedCustomerData.BillingAddress.City },
                     { "TabCisOrg.Ulice", editedCustomerData.BillingAddress.Street},
                     { "TabCisOrg.PopCislo", editedCustomerData.BillingAddress.BuildingNumber },
+                    { "TabCisOrg.OrCislo", editedCustomerData.BillingAddress.OrientationNumber },
                     { "TabCisOrg.PSC", editedCustomerData.BillingAddress.ZIP },
                     { "TabCisOrg.Poznamka", editedCustomerData.Note }
                 };
@@ -1096,6 +1127,74 @@ namespace DF.Helios.HelperAPI.Controllers
         }
 
         /// <summary>
+        /// Method updates organisation - sets _WEB and login
+        /// </summary>
+        /// <param name="convertReq">new login and org id</param>
+        /// <returns>id of master organization unit</returns>
+        private async Task<UpdateCustomerDto> ChangeCustomer4NewEshop(CustomerConvertReq convertReq)
+        {
+            Dictionary<string, object> newOrgPayload = new Dictionary<string, object>
+                {
+                    { "TabCisOrg._WEB", true }
+                };
+
+            //first get sysid by ordid
+            var results = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<UserChange>>($"api/v1/browses/data/{this._settings.DbName}/1?select={typeof(UserChange).ToSelectParamsFromJsonPropertyName()}&filter=TabCisOrg.CisloOrg={convertReq.OrganizationId}");
+            this._logger.LogInformation($"ChangeCustomer4NewEshop:rows for orgid: {results.Count}");
+
+            var request = new
+            {
+                row = newOrgPayload
+            };
+            await this._heliosService.PutToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/1/{results.Rows.First().Row.ID}", request);
+
+            if (!string.IsNullOrWhiteSpace(convertReq.LoginName))
+            {
+                Dictionary<string, object> newDeliveryOrgPayload = new Dictionary<string, object>()
+                    {
+                        {"TabKontakty.IDOrg",results.Rows.First().Row.ID},
+                        {"TabKontakty.Spojeni",convertReq.LoginName},
+                        {"TabKontakty.Druh",5},
+                        {"TabKontakty.Popis","eshop login"}
+
+                    };
+                request = new
+                {
+                    row = newDeliveryOrgPayload
+                };
+                await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{this._settings.DbName}/116", request);
+            }
+            UpdateCustomerDto response = new UpdateCustomerDto()
+            {
+                OrganizationId = results.Rows.First().Row.ID,
+                BillingAddress = new Address()
+                {
+                    BuildingNumber = results.Rows.First().Row.HouseNr,
+                    OrientationNumber = results.Rows.First().Row.HouseOrNr,
+                    City = results.Rows.First().Row.City,
+                    Street = results.Rows.First().Row.Street,
+                    ZIP = results.Rows.First().Row.ZIP
+                },
+                DIC = results.Rows.First().Row.DIC,
+                IC = results.Rows.First().Row.IC,
+                IsFirm = results.Rows.First().Row.LegalForm == 0,
+                Note = results.Rows.First().Row.Note
+            };
+            if (results.Rows.First().Row.LegalForm == 0)
+            {
+                response.FirmName = results.Rows.First().Row.Name.Trim();
+            }
+            else
+            {
+                response.FirstName = results.Rows.First().Row.Name.Trim().Split(' ')[0];
+                response.LastName = results.Rows.First().Row.Name.Trim().Split(' ')[1];
+            }
+
+            return response;
+        }
+
+
+        /// <summary>
         /// Method for creating contact - it us utilised by create order and create customer
         /// </summary>
         /// <param name="newCustomer">DTO object with customer data</param>
@@ -1116,6 +1215,7 @@ namespace DF.Helios.HelperAPI.Controllers
                     { "TabCisOrg.Misto", newCustomer.BillingAddress.City },
                     { "TabCisOrg.Ulice", newCustomer.BillingAddress.Street},
                     { "TabCisOrg.PopCislo", newCustomer.BillingAddress.BuildingNumber },
+                    { "TabCisOrg.OrCislo", newCustomer.BillingAddress.OrientationNumber },
                     { "TabCisOrg.PSC", newCustomer.BillingAddress.ZIP },
                     { "TabCisOrg.JeOdberatel", true },
                     { "TabCisOrg.Poznamka", newCustomer.Note }
