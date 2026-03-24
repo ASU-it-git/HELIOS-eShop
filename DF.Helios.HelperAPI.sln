@@ -5,6 +5,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DF.Helios.HelperAPI", "DF.Helios.HelperAPI\DF.Helios.HelperAPI.csproj", "{549887F2-998C-4E4E-B464-B3B97F8BE27B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DF.Helios.JHZ.Automaton", "DF.Helios.JHZ.Automaton\DF.Helios.JHZ.Automaton.csproj", "{61801180-0035-4B04-8780-5124EBA75344}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -18,5 +20,9 @@ Global
 		{549887F2-998C-4E4E-B464-B3B97F8BE27B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{549887F2-998C-4E4E-B464-B3B97F8BE27B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{549887F2-998C-4E4E-B464-B3B97F8BE27B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{61801180-0035-4B04-8780-5124EBA75344}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{61801180-0035-4B04-8780-5124EBA75344}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{61801180-0035-4B04-8780-5124EBA75344}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{61801180-0035-4B04-8780-5124EBA75344}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
