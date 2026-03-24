@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using DF.Helios.HelperAPI.BO;
-using DF.Helios.HelperAPI.Settings;
+using DF.Helios.Integration.Settings;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;

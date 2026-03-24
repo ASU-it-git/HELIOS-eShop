@@ -1,7 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using DF.Helios.HelperAPI.DTO;
-using DF.Helios.HelperAPI.Services;
-using DF.Helios.HelperAPI.Settings;
 using Microsoft.Extensions.Options;
 using DF.Helios.HelperAPI.Helios.DTO;
 using DF.Helios.HelperAPI.BL;
@@ -10,6 +8,9 @@ using Microsoft.AspNetCore.Authorization;
 using System.Runtime.CompilerServices;
 using System.Diagnostics;
 using System.Threading.Tasks;
+using DF.Helios.Integration.Services;
+using DF.Helios.Integration.Settings;
+using DF.Helios.Integration.BL;
 
 namespace DF.Helios.HelperAPI.Controllers
 {

@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Text;
-using DF.Helios.HelperAPI.Services;
-using DF.Helios.HelperAPI.Settings;
+using DF.Helios.Integration.Services;
+using DF.Helios.Integration.Settings;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 

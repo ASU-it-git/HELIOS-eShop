@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace DF.Helios.HelperAPI.Settings
+namespace DF.Helios.Integration.Settings
 {
     public class HeliosApiSettings
     {

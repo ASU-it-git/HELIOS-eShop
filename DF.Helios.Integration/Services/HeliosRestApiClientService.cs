@@ -2,29 +2,30 @@ using System;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using DF.Helios.HelperAPI.BL;
-using DF.Helios.HelperAPI.Settings;
-using Microsoft.Extensions.Options;
+using DF.Helios.Integration.BL;
+using DF.Helios.Integration.Settings;
+using Microsoft.Extensions.Logging;
 
-namespace DF.Helios.HelperAPI.Services
+namespace DF.Helios.Integration.Services
 {
     public class HeliosRestApiClientService
     {
         private readonly HeliosApiSettings _settings;
         private readonly HttpClient _httpClient;
-        private string _bearerToken;
+        private string? _bearerToken;
         private DateTime _tokenValidTill = DateTime.MinValue;
         private ILogger<HeliosRestApiClientService> _logger;
 
         public HeliosRestApiClientService(
-            IOptions<HeliosApiSettings> settings,
+            HeliosApiSettings settings,
             ILogger<HeliosRestApiClientService> logger
             )
         {
-            _settings = settings.Value;
+            _settings = settings;
             _logger = logger;
 
             var handler = new HttpClientHandler
