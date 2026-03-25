@@ -4,55 +4,15 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
-using DF.Helios.HelperAPI.DTO;
-using DF.Helios.HelperAPI.Helios.DTO;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace DF.Helios.HelperAPI.BL
+namespace DF.Helios.Integration.BL
 {
     /// <summary>
     /// Extensions for DTO objects
     /// </summary>
     public static class DtoExtensions
     {
-        /// <summary>
-        /// Convert helios product representation into out DTO
-        /// </summary>
-        /// <param name="payload">data object to convert</param>
-        /// <returns>EshopProduct instance with preset values from payload</returns>
-        public static EshopProduct ToEshopProduct(this TabKmenZboziDto payload)
-        {
-            EshopProduct result = new EshopProduct();
-            Type eshopProductType = result.GetType();
-            foreach (var property in payload.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
-            {
-                var prop = eshopProductType.GetProperty(property.Name);
-                if (prop != null)
-                {
-                    prop.SetValue(result, property.GetValue(payload));
-                }
-            }
-
-            return result;
-        }
-
-        /// <summary>
-        /// Convert Kx flags in category into numeric depth
-        /// </summary>
-        /// <param name="categoryRawData">raw helios category object</param>
-        /// <returns>depth based on K2-5</returns>
-        public static int ToDepth(this TabSortiment categoryRawData)
-        {
-            int result = 0;
-
-            if (!string.IsNullOrWhiteSpace(categoryRawData.K2)) { result++; }
-            if (!string.IsNullOrWhiteSpace(categoryRawData.K3)) { result++; }
-            if (!string.IsNullOrWhiteSpace(categoryRawData.K4)) { result++; }
-            if (!string.IsNullOrWhiteSpace(categoryRawData.K5)) { result++; }
-
-            return result;
-        }
-
         /// <summary>
         /// Get all properties with direct helios mapping
         /// </summary>
@@ -62,6 +22,7 @@ namespace DF.Helios.HelperAPI.BL
         public static Dictionary<string, object> GetHeliosMappedProperties<TDto>(this TDto dto)
         {
             Dictionary<string, object> data = new Dictionary<string, object>();
+            if (dto == null) { return data; }
             foreach (var property in dto.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
                 var attribute = property.GetCustomAttribute(typeof(HeliosNameAttribute));
@@ -70,8 +31,8 @@ namespace DF.Helios.HelperAPI.BL
                     object? pval = property.GetValue(dto);
                     if (pval != null)
                     {
-                        HeliosNameAttribute typedAttribute = attribute as HeliosNameAttribute;
-                        data.Add(typedAttribute.HeliosPropertyName, pval);
+                        HeliosNameAttribute? typedAttribute = attribute as HeliosNameAttribute;
+                        data.Add(typedAttribute!.HeliosPropertyName, pval);
                     }
                 }
             }
@@ -91,8 +52,8 @@ namespace DF.Helios.HelperAPI.BL
                 var attribute = property.GetCustomAttribute(typeof(JsonPropertyNameAttribute));
                 if (attribute != null)
                 {
-                    JsonPropertyNameAttribute typedAttribute = attribute as JsonPropertyNameAttribute;
-                    props.Add(typedAttribute.Name);
+                    JsonPropertyNameAttribute? typedAttribute = attribute as JsonPropertyNameAttribute;
+                    props.Add(typedAttribute!.Name);
                 }
             }
             return string.Join(",", props);

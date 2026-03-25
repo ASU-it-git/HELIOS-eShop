@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using DF.Helios.Integration.Services;
 using DF.Helios.Integration.Settings;
 using DF.Helios.Integration.BL;
+using DF.Helios.Integration.Helios.DTO;
 
 namespace DF.Helios.HelperAPI.Controllers
 {

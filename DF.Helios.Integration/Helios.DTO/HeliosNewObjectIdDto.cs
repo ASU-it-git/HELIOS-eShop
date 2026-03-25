@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace DF.Helios.HelperAPI.Helios.DTO
+namespace DF.Helios.Integration.Helios.DTO
 {
     public class HeliosNewObjectIdDto
     {

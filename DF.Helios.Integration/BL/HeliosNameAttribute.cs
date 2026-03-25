@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace DF.Helios.HelperAPI.BL
+namespace DF.Helios.Integration.BL
 {
     /// <summary>
     /// Helper attribute to keep helios attribute names mapping (table.column notation)
