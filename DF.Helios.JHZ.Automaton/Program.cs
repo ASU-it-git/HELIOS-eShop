@@ -3,6 +3,7 @@ using DF.Helios.Integration.BL;
 using DF.Helios.Integration.Helios.DTO;
 using DF.Helios.Integration.Services;
 using DF.Helios.Integration.Settings;
+using DF.Helios.JHZ.Automaton.BO;
 using Microsoft.Extensions.Logging;
 using Microsoft.Graph;
 namespace DF.Helios.JHZ.Automaton;
@@ -12,6 +13,25 @@ namespace DF.Helios.JHZ.Automaton;
 /// </summary>
 public class Program
 {
+    public static readonly Dictionary<string, int> states = new Dictionary<string, int>
+{
+    { "svobodný(-á)", 0 },
+    { "ženatý(vdaná)", 1 },
+    { "rozvedený(-á)", 2 },
+    { "ovdovělý(-á)", 3 },
+    { "druh(družka)", 4 },
+    { "registr.partner", 5 },
+    { "nezjištěno", 6 }
+};
+
+    public static readonly Dictionary<string, int> gender = new Dictionary<string, int>
+{
+    { "muž", 0 },
+    { "žena", 1 },
+    { "nezjištěno", 2 }
+};
+
+
     private static async Task Main(string[] args)
     {
         try
@@ -51,8 +71,6 @@ public class Program
 
             var graphClient = new GraphServiceClient(credential);
 
-            // Potřebuješ siteId a listId
-            // siteId získáš např. takto:
             var site = await graphClient.Sites["ambtn-my.sharepoint.com:/personal/spservisjhm_aseta_cz"]
                 .GetAsync();
 
@@ -67,12 +85,16 @@ public class Program
             foreach (var item in items.Value)
             {
                 var spfields = item.Fields.AdditionalData;
-                if ((decimal)spfields["Id0"] != 18) { continue; }
+                //if ((decimal)spfields["Id0"] != 18) { continue; }
+
                 Dictionary<string, object> fields = new Dictionary<string, object>();
                 foreach (var field in spfields.Select(q => q.Key))
                 {
                     fields.Add(field, spfields[field]);
                 }
+
+                // Console.WriteLine($"\t{GetString(fields, "St_x00e1_tn_x00ed_p_x0159__x00ed")}");
+                // continue;
 
                 TabCisZam newEmployee = new TabCisZam();
                 // Personal identity
@@ -83,11 +105,23 @@ public class Program
                 newEmployee.MistoNarozeni = GetString(fields, "M_x00ed_stonarozen_x00ed_");
                 //newEmployee.RodneCislo = GetString(fields, "Rodn_x00e9__x010d__x00ed_slo");
                 newEmployee.RodneCislo = "830915/3578";
-                //newEmployee.RodinnyStav = GetString(fields, "Rodinn_x00fd_stav");
-                //newEmployee.Pohlavi = GetString(fields, "Pohlav_x00ed__x003a_");
+
+                if (!string.IsNullOrWhiteSpace(GetString(fields, "Rodinn_x00fd_stav")))
+                {
+                    newEmployee.RodinnyStav = states[GetString(fields, "Rodinn_x00fd_stav")];
+                }
+
+                if (!string.IsNullOrWhiteSpace(GetString(fields, "Pohlav_x00ed__x003a_")))
+                {
+                    string genderVal = GetString(fields, "Pohlav_x00ed__x003a_");
+                    if (gender.ContainsKey(genderVal))
+                    {
+                        newEmployee.Pohlavi = gender[genderVal];
+                    }
+                }
 
                 // Identity documents
-                //newEmployee.StatniPrislus = GetString(fields, "St_x00e1_tn_x00ed_p_x0159__x00ed");
+                newEmployee.StatniPrislus = GetCountryISO(fields, "St_x00e1_tn_x00ed_p_x0159__x00ed");
                 newEmployee.CisloOP = GetString(fields, "_x010c__x00ed_sloOP_x002f_pasu");
                 //newEmployee.PL = GetDateTime(fields, "Platnostdo_x003a_");
 
@@ -96,7 +130,7 @@ public class Program
                 newEmployee.AdrTrvPopCislo = GetString(fields, "_x010c__x00ed_slodomu");
                 newEmployee.AdrTrvMisto = GetString(fields, "Obec_x002d__x010d__x00e1_stobce");
                 newEmployee.AdrTrvPSC = GetString(fields, "PS_x010c_");
-                //newEmployee.AdrTrvZeme = GetString(fields, "St_x00e1_t");
+                newEmployee.AdrTrvZeme = GetCountryISO(fields, "St_x00e1_t");
 
                 // Bank
                 //newEmployee.CisloUctu = GetString(fields, "_x010c__x00ed_slo_x00fa__x010d_t");
@@ -122,8 +156,10 @@ public class Program
                 {
                     row = payload
                 };
-                await heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{settings.DbName}/86", request);
-                Console.WriteLine("\t done");
+                var hid = await heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{settings.DbName}/86", request);
+                Console.WriteLine($"\t done\r{hid.Id}");
+
+                
 
                 // //Console.WriteLine(fields["Title"]);
                 // Dictionary<string, object> allData = new Dictionary<string, object>();
@@ -151,6 +187,25 @@ public class Program
         }
     }
 
+
+    private static string? GetCountryISO(Dictionary<string, object> fields, string key)
+    {
+        if (fields.TryGetValue(key, out var value) && value is not null)
+        {
+            if (HeliosCountries.NAME2ISO.ContainsKey(value.ToString() ?? ""))
+            {
+                return HeliosCountries.NAME2ISO[value.ToString() ?? ""];
+            }
+            else
+            {
+                return null;
+            }
+        }
+        else
+        {
+            return null;
+        }
+    }
     private static string? GetString(Dictionary<string, object> fields, string key)
     {
         if (fields.TryGetValue(key, out var value) && value is not null)

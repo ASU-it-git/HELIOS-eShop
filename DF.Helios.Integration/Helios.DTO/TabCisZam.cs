@@ -42,11 +42,11 @@ namespace DF.Helios.Integration.Helios.DTO
 
         [JsonPropertyName("TabCisZam.RodinnyStav")]
         [HeliosName("TabCisZam.RodinnyStav")]
-        public string? RodinnyStav { get; set; }
+        public int? RodinnyStav { get; set; }
 
         [JsonPropertyName("TabCisZam.Pohlavi")]
         [HeliosName("TabCisZam.Pohlavi")]
-        public string? Pohlavi { get; set; }
+        public int Pohlavi { get; set; } = 2;
 
         // Identity documents
 
