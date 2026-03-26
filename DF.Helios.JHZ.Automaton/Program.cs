@@ -7,6 +7,7 @@ using DF.Helios.JHZ.Automaton.BO;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Graph;
+using Serilog;
 namespace DF.Helios.JHZ.Automaton;
 
 /// <summary>
@@ -45,8 +46,17 @@ public class Program
                 ?? throw new InvalidOperationException("HeliosApiSettings section is missing from appsettings.json");
             SharePointSettings spSettings = configuration.GetSection("SharePointSettings").Get<SharePointSettings>()
                 ?? throw new InvalidOperationException("SharePointSettings section is missing from appsettings.json");
-            using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
+            Log.Logger = new LoggerConfiguration()
+                .WriteTo.Console()
+                .WriteTo.File(
+                    path: "logs/automaton-.log",
+                    rollingInterval: RollingInterval.Day,
+                    retainedFileCountLimit: 14)
+                .CreateLogger();
+
+            using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddSerilog());
             ILogger<HeliosRestApiClientService> logger = loggerFactory.CreateLogger<HeliosRestApiClientService>();
+            ILogger<Program> appLogger = loggerFactory.CreateLogger<Program>();
             HeliosRestApiClientService heliosService = new HeliosRestApiClientService(settings, logger);
 
             var credential = new ClientSecretCredential(
