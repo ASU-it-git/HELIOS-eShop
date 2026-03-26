@@ -4,6 +4,7 @@ using DF.Helios.Integration.Helios.DTO;
 using DF.Helios.Integration.Services;
 using DF.Helios.Integration.Settings;
 using DF.Helios.JHZ.Automaton.BO;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Graph;
 namespace DF.Helios.JHZ.Automaton;
@@ -36,46 +37,31 @@ public class Program
     {
         try
         {
-            /*
-"HeliosApiSettings":{
-    "BaseUrl":"https://localhost:4443/",
-    "UserName":"API",
-    "Password":"RákosníčeK2025*rÁk",
-    "DbName":"HeliosTEST015",
-    "TokenEndpoint":"https://localhost:4443/oauth/token",
-    "FileBaseUnc":"\\\\10.211.12.85\\c$\\Eshop_tiskopisy",
-    "ThisApiUser":"eshop",
-    "ThisApiPassword":"W9t!pA3r#LzQ8u"
-  }
-            */
-            HeliosApiSettings settings = new HeliosApiSettings()
-            {
-                BaseUrl = "https://localhost:4443/",
-                UserName = "API",
-                Password = "RákosníčeK2025*rÁk",
-                DbName = "Helios002",
-                TokenEndpoint = "https://localhost:4443/oauth/token",
-                ThisApiPassword = string.Empty,
-                FileBaseUnc = string.Empty,
-                ThisApiUser = string.Empty
-            };
+            IConfiguration configuration = new ConfigurationBuilder()
+                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: false)
+                .Build();
+
+            HeliosApiSettings settings = configuration.GetSection("HeliosApiSettings").Get<HeliosApiSettings>()
+                ?? throw new InvalidOperationException("HeliosApiSettings section is missing from appsettings.json");
+            SharePointSettings spSettings = configuration.GetSection("SharePointSettings").Get<SharePointSettings>()
+                ?? throw new InvalidOperationException("SharePointSettings section is missing from appsettings.json");
             using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
             ILogger<HeliosRestApiClientService> logger = loggerFactory.CreateLogger<HeliosRestApiClientService>();
             HeliosRestApiClientService heliosService = new HeliosRestApiClientService(settings, logger);
 
             var credential = new ClientSecretCredential(
-                tenantId: "b4be1392-146b-4a7b-81f5-2eec87313863",
-                clientId: "fde6c665-b66a-42d4-917d-a7ab4442869d",
-                clientSecret: "~uV8Q~xEa-wE9z0lIcJSvSOeh~HxNFjl4UlYqaAQ"
+                tenantId: spSettings.TenantId,
+                clientId: spSettings.ClientId,
+                clientSecret: spSettings.ClientSecret
             );
 
             var graphClient = new GraphServiceClient(credential);
 
-            var site = await graphClient.Sites["ambtn-my.sharepoint.com:/personal/spservisjhm_aseta_cz"]
+            var site = await graphClient.Sites[spSettings.SiteUrl]
                 .GetAsync();
 
             var items = await graphClient.Sites[site.Id]
-                .Lists["Osobní dotazník"]
+                .Lists[spSettings.ListName]
                 .Items
                 .GetAsync(requestConfig =>
                 {
