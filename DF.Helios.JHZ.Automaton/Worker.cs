@@ -116,8 +116,8 @@ public class Worker : BackgroundService
                     newEmployee.RodnePrijmeni = GetString(fields, "Rodn_x00e9_p_x0159__x00ed_jmen_x");
                     newEmployee.DatumNarozeni = GetDateTime(fields, "Datumnarozen_x00ed_");
                     newEmployee.MistoNarozeni = GetString(fields, "M_x00ed_stonarozen_x00ed_");
-                    //newEmployee.RodneCislo = GetString(fields, "Rodn_x00e9__x010d__x00ed_slo");
-                    newEmployee.RodneCislo = "830915/3578";
+                    newEmployee.RodneCislo = GetString(fields, "Rodn_x00e9__x010d__x00ed_slo");
+                    //newEmployee.RodneCislo = "830915/3578";
 
                     if (!string.IsNullOrWhiteSpace(GetString(fields, "Rodinn_x00fd_stav")))
                     {
