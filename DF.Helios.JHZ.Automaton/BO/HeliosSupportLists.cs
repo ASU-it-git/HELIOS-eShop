@@ -6,14 +6,14 @@ using System.Threading.Tasks;
 namespace DF.Helios.JHZ.Automaton.BO
 {
     /// <summary>
-    /// Static DTO with countries list
+    /// Static DTO with helios support list
     /// </summary>
-    public static class HeliosCountries
+    public static class HeliosSupportLists
     {
         /// <summary>
         /// Country name translator from human name to ISO
         /// </summary>
-        public static readonly Dictionary<string, string> NAME2ISO = new Dictionary<string, string>
+        public static readonly Dictionary<string, string> COUNTRYNAME2ISO = new Dictionary<string, string>
 {
     { "Česká republika", "CZ" },
     { "Slovensko", "SK" },
@@ -275,6 +275,30 @@ namespace DF.Helios.JHZ.Automaton.BO
     { "Zambie", "ZM" },
     { "Zimbabwe", "ZW" },
 };
+
+        /// <summary>
+        /// Mariage status in Helios
+        /// </summary>
+        public static readonly Dictionary<string, int> MARIAGESTATE2CODE = new Dictionary<string, int>
+    {
+        { "svobodný(-á)", 0 },
+        { "ženatý(vdaná)", 1 },
+        { "rozvedený(-á)", 2 },
+        { "ovdovělý(-á)", 3 },
+        { "druh(družka)", 4 },
+        { "registr.partner", 5 },
+        { "nezjištěno", 6 }
+    };
+
+        /// <summary>
+        /// Gender types in Helios
+        /// </summary>
+        public static readonly Dictionary<string, int> GENDER2CODE = new Dictionary<string, int>
+    {
+        { "muž", 0 },
+        { "žena", 1 },
+        { "nezjištěno", 2 }
+    };
 
     }
 }

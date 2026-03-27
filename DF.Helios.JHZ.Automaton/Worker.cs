@@ -16,35 +16,16 @@ namespace DF.Helios.JHZ.Automaton;
 /// </summary>
 public class Worker : BackgroundService
 {
-    /// <summary>
-    /// Mariage status in Helios
-    /// </summary>
-    public static readonly Dictionary<string, int> States = new Dictionary<string, int>
-    {
-        { "svobodný(-á)", 0 },
-        { "ženatý(vdaná)", 1 },
-        { "rozvedený(-á)", 2 },
-        { "ovdovělý(-á)", 3 },
-        { "druh(družka)", 4 },
-        { "registr.partner", 5 },
-        { "nezjištěno", 6 }
-    };
-
-    /// <summary>
-    /// Gender types in Helios
-    /// </summary>
-    public static readonly Dictionary<string, int> Gender = new Dictionary<string, int>
-    {
-        { "muž", 0 },
-        { "žena", 1 },
-        { "nezjištěno", 2 }
-    };
-
     private readonly HeliosApiSettings _heliosSettings;
     private readonly SharePointSettings _spSettings;
     private readonly AutomatonSettings _automatonSettings;
     private readonly HeliosRestApiClientService _heliosService;
     private readonly ILogger<Worker> _logger;
+
+    /// <summary>
+    /// List of processed IDs
+    /// </summary>
+    private List<string> _processedIdList = new List<string>();
 
     /// <summary>
     /// Create instnace of worker service
@@ -66,8 +47,10 @@ public class Worker : BackgroundService
         _automatonSettings = automatonSettings.Value;
         _heliosService = heliosService;
         _logger = logger;
+
+        this._processedIdList = this.LoadState();
     }
-    
+
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -75,6 +58,7 @@ public class Worker : BackgroundService
         {
             try
             {
+                this._logger.LogInformation("Checking SharePoint records for new items 2 process");
                 await RunAsync(stoppingToken);
             }
             catch (Exception ex)
@@ -88,106 +72,163 @@ public class Worker : BackgroundService
 
     private async Task RunAsync(CancellationToken stoppingToken)
     {
-        var credential = new ClientSecretCredential(
-            tenantId: _spSettings.TenantId,
-            clientId: _spSettings.ClientId,
-            clientSecret: _spSettings.ClientSecret
-        );
-
-        var graphClient = new GraphServiceClient(credential);
-
-        var site = await graphClient.Sites[_spSettings.SiteUrl]
-            .GetAsync(cancellationToken: stoppingToken);
-
-        var items = await graphClient.Sites[site.Id]
-            .Lists[_spSettings.ListName]
-            .Items
-            .GetAsync(
-                requestConfig => { requestConfig.QueryParameters.Expand = ["fields"]; },
-                cancellationToken: stoppingToken);
-
-        foreach (var item in items.Value)
+        try
         {
-            if (stoppingToken.IsCancellationRequested) break;
+            var credential = new ClientSecretCredential(
+                tenantId: _spSettings.TenantId,
+                clientId: _spSettings.ClientId,
+                clientSecret: _spSettings.ClientSecret
+            );
 
-            var spfields = item.Fields.AdditionalData;
+            var graphClient = new GraphServiceClient(credential);
 
-            Dictionary<string, object> fields = new Dictionary<string, object>();
-            foreach (var field in spfields.Select(q => q.Key))
+            var site = await graphClient.Sites[_spSettings.SiteUrl]
+                .GetAsync(cancellationToken: stoppingToken);
+
+            var items = await graphClient.Sites[site.Id]
+                .Lists[_spSettings.ListName]
+                .Items
+                .GetAsync(
+                    requestConfig => { requestConfig.QueryParameters.Expand = ["fields"]; },
+                    cancellationToken: stoppingToken);
+
+            foreach (var item in items.Value)
             {
-                fields.Add(field, spfields[field]);
-            }
+                if (stoppingToken.IsCancellationRequested) break;
 
-            TabCisZam newEmployee = new TabCisZam();
-            // Personal identity
-            newEmployee.Prijmeni = GetString(fields, "P_x0159__x00ed_jmen_x00ed_");
-            newEmployee.Jmeno = GetString(fields, "Jm_x00e9_no");
-            newEmployee.RodnePrijmeni = GetString(fields, "Rodn_x00e9_p_x0159__x00ed_jmen_x");
-            newEmployee.DatumNarozeni = GetDateTime(fields, "Datumnarozen_x00ed_");
-            newEmployee.MistoNarozeni = GetString(fields, "M_x00ed_stonarozen_x00ed_");
-            //newEmployee.RodneCislo = GetString(fields, "Rodn_x00e9__x010d__x00ed_slo");
-            newEmployee.RodneCislo = "830915/3578";
+                if (this._processedIdList.Contains(item.Id ?? "")) { continue; }
 
-            if (!string.IsNullOrWhiteSpace(GetString(fields, "Rodinn_x00fd_stav")))
-            {
-                newEmployee.RodinnyStav = States[GetString(fields, "Rodinn_x00fd_stav")];
-            }
-
-            if (!string.IsNullOrWhiteSpace(GetString(fields, "Pohlav_x00ed__x003a_")))
-            {
-                string genderVal = GetString(fields, "Pohlav_x00ed__x003a_");
-                if (Gender.ContainsKey(genderVal))
+                try
                 {
-                    newEmployee.Pohlavi = Gender[genderVal];
+                    this._logger.LogInformation($"Start processing of record with sp id {item.Id}");
+                    var spfields = item.Fields.AdditionalData;
+
+                    Dictionary<string, object> fields = new Dictionary<string, object>();
+                    foreach (var field in spfields.Select(q => q.Key))
+                    {
+                        fields.Add(field, spfields[field]);
+                    }
+
+                    TabCisZam newEmployee = new TabCisZam();
+                    // Personal identity
+                    newEmployee.Prijmeni = GetString(fields, "P_x0159__x00ed_jmen_x00ed_");
+                    newEmployee.Jmeno = GetString(fields, "Jm_x00e9_no");
+                    newEmployee.RodnePrijmeni = GetString(fields, "Rodn_x00e9_p_x0159__x00ed_jmen_x");
+                    newEmployee.DatumNarozeni = GetDateTime(fields, "Datumnarozen_x00ed_");
+                    newEmployee.MistoNarozeni = GetString(fields, "M_x00ed_stonarozen_x00ed_");
+                    //newEmployee.RodneCislo = GetString(fields, "Rodn_x00e9__x010d__x00ed_slo");
+                    newEmployee.RodneCislo = "830915/3578";
+
+                    if (!string.IsNullOrWhiteSpace(GetString(fields, "Rodinn_x00fd_stav")))
+                    {
+                        newEmployee.RodinnyStav = HeliosSupportLists.MARIAGESTATE2CODE[GetString(fields, "Rodinn_x00fd_stav")];
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(GetString(fields, "Pohlav_x00ed__x003a_")))
+                    {
+                        string genderVal = GetString(fields, "Pohlav_x00ed__x003a_");
+                        if (HeliosSupportLists.GENDER2CODE.ContainsKey(genderVal))
+                        {
+                            newEmployee.Pohlavi = HeliosSupportLists.GENDER2CODE[genderVal];
+                        }
+                    }
+
+                    // Identity documents
+                    newEmployee.StatniPrislus = GetCountryISO(fields, "St_x00e1_tn_x00ed_p_x0159__x00ed");
+                    newEmployee.CisloOP = GetString(fields, "_x010c__x00ed_sloOP_x002f_pasu");
+                    //newEmployee.PL = GetDateTime(fields, "Platnostdo_x003a_");
+
+                    // Address — permanent
+                    newEmployee.AdrTrvUlice = GetString(fields, "Ulice");
+                    newEmployee.AdrTrvPopCislo = GetString(fields, "_x010c__x00ed_slodomu");
+                    newEmployee.AdrTrvMisto = GetString(fields, "Obec_x002d__x010d__x00e1_stobce");
+                    newEmployee.AdrTrvPSC = GetString(fields, "PS_x010c_");
+                    newEmployee.AdrTrvZeme = GetCountryISO(fields, "St_x00e1_t");
+
+                    // Bank
+                    //newEmployee.CisloUctu = GetString(fields, "_x010c__x00ed_slo_x00fa__x010d_t");
+                    //newEmployee.IDUstavu = GetString(fields, "Banka");
+
+                    // Employment
+                    //newEmployee.Stredisko = GetString(fields, "_x00da_tvar_x002f_st_x0159_edisk");
+                    //newEmployee.Zakazka = GetString(fields, "_x010c__x00ed_slozak_x00e1_zky_x");
+                    //newEmployee.NakladovyOkruh = GetString(fields, "N_x00e1_kladov_x00fd_okruh_x003a");
+
+                    var payload = newEmployee.GetHeliosMappedProperties();
+                    var request = new { row = payload };
+                    this._logger.LogDebug($"Item {item.Id} -> calling helios - create record on view 86");
+                    var hid = await _heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>(
+                        $"api/v1/browses/data/{_heliosSettings.DbName}/86", request);
+                    this._logger.LogInformation($"Item {item.Id} -> record in TabCisZam created with helios id {hid}");
+
+                    this._processedIdList.Add(item.Id ?? "");
+                    this.SaveState();
+                }
+                catch (Exception itemFailEx)
+                {
+                    this._logger.LogError(itemFailEx, $"Failed to create helios record for item {item.Id} - {itemFailEx.Message}");
                 }
             }
-
-            // Identity documents
-            newEmployee.StatniPrislus = GetCountryISO(fields, "St_x00e1_tn_x00ed_p_x0159__x00ed");
-            newEmployee.CisloOP = GetString(fields, "_x010c__x00ed_sloOP_x002f_pasu");
-            //newEmployee.PL = GetDateTime(fields, "Platnostdo_x003a_");
-
-            // Address — permanent
-            newEmployee.AdrTrvUlice = GetString(fields, "Ulice");
-            newEmployee.AdrTrvPopCislo = GetString(fields, "_x010c__x00ed_slodomu");
-            newEmployee.AdrTrvMisto = GetString(fields, "Obec_x002d__x010d__x00e1_stobce");
-            newEmployee.AdrTrvPSC = GetString(fields, "PS_x010c_");
-            newEmployee.AdrTrvZeme = GetCountryISO(fields, "St_x00e1_t");
-
-            // Bank
-            //newEmployee.CisloUctu = GetString(fields, "_x010c__x00ed_slo_x00fa__x010d_t");
-            //newEmployee.IDUstavu = GetString(fields, "Banka");
-
-            // Employment
-            //newEmployee.Stredisko = GetString(fields, "_x00da_tvar_x002f_st_x0159_edisk");
-            //newEmployee.Zakazka = GetString(fields, "_x010c__x00ed_slozak_x00e1_zky_x");
-            //newEmployee.NakladovyOkruh = GetString(fields, "N_x00e1_kladov_x00fd_okruh_x003a");
-
-            var payload = newEmployee.GetHeliosMappedProperties();
-            var request = new { row = payload };
-            var hid = await _heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>(
-                $"api/v1/browses/data/{_heliosSettings.DbName}/86", request);
+        }
+        catch (Exception sharepointEx)
+        {
+            this._logger.LogError(sharepointEx, $"Failed to handle SharePoint data get - {sharepointEx.Message}");
         }
     }
 
-    private static string? GetCountryISO(Dictionary<string, object> fields, string key)
+    private string StorageFilePath { get { return Path.Combine(AppContext.BaseDirectory, "logs", "state.json"); } }
+
+    private void SaveState()
+    {
+        try
+        {
+            File.WriteAllText(this.StorageFilePath, System.Text.Json.JsonSerializer.Serialize(this._processedIdList));
+        }
+        catch (Exception ex)
+        {
+            this._logger.LogError(ex, "Failed to save processedIdList to disk");
+        }
+    }
+
+    private List<string> LoadState()
+    {
+        try
+        {
+            if (File.Exists(this.StorageFilePath))
+            {
+                return System.Text.Json.JsonSerializer.Deserialize<List<string>>(File.ReadAllText(this.StorageFilePath)) ?? new List<string>();
+            }
+            else
+            {
+                return new List<string>();
+            }
+        }
+        catch (Exception ex)
+        {
+            this._logger.LogError(ex, "Failed to load processedIdList from disk");
+            return new List<string>();
+        }
+
+    }
+
+    private string? GetCountryISO(Dictionary<string, object> fields, string key)
     {
         if (fields.TryGetValue(key, out var value) && value is not null)
         {
-            if (HeliosCountries.NAME2ISO.ContainsKey(value.ToString() ?? ""))
-                return HeliosCountries.NAME2ISO[value.ToString() ?? ""];
+            if (HeliosSupportLists.COUNTRYNAME2ISO.ContainsKey(value.ToString() ?? ""))
+                return HeliosSupportLists.COUNTRYNAME2ISO[value.ToString() ?? ""];
         }
         return null;
     }
 
-    private static string? GetString(Dictionary<string, object> fields, string key)
+    private string? GetString(Dictionary<string, object> fields, string key)
     {
         if (fields.TryGetValue(key, out var value) && value is not null)
             return value.ToString();
         return null;
     }
 
-    private static DateTime? GetDateTime(Dictionary<string, object> fields, string key)
+    private DateTime? GetDateTime(Dictionary<string, object> fields, string key)
     {
         if (fields.TryGetValue(key, out var value) && value is not null)
         {

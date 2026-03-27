@@ -1,4 +1,4 @@
-using DF.Helios.Integration.Services;
+﻿using DF.Helios.Integration.Services;
 using DF.Helios.Integration.Settings;
 using DF.Helios.JHZ.Automaton;
 using DF.Helios.JHZ.Automaton.BO;
@@ -9,7 +9,7 @@ using Serilog;
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .WriteTo.File(
-        path: "logs/automaton-.log",
+        path: Path.Combine(AppContext.BaseDirectory, "logs", "automaton-.log"),
         rollingInterval: RollingInterval.Day,
         retainedFileCountLimit: 14)
     .CreateLogger();
