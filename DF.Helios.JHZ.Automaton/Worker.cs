@@ -92,6 +92,17 @@ public class Worker : BackgroundService
                     requestConfig => { requestConfig.QueryParameters.Expand = ["fields"]; },
                     cancellationToken: stoppingToken);
 
+            //get all column names
+            /*
+            var columns = await graphClient.Sites[site.Id]
+                .Lists[_spSettings.ListName]
+                .Columns
+                .GetAsync(cancellationToken: stoppingToken);
+
+            foreach (var col in columns.Value) { Console.WriteLine($"{col.Name}->{col.DisplayName}"); }
+            */
+
+
             foreach (var item in items.Value)
             {
                 if (stoppingToken.IsCancellationRequested) break;
@@ -109,6 +120,27 @@ public class Worker : BackgroundService
                         fields.Add(field, spfields[field]);
                     }
 
+                    string dbName = _heliosSettings.DbName;
+                    if (!string.IsNullOrWhiteSpace(GetString(fields, "Spole_x010d_nost_x003a_")))
+                    {
+                        string? db = DbMapper.GetDatabaseName(GetString(fields, "Spole_x010d_nost_x003a_") ?? "", false);
+                        if (db != null)
+                        {
+                            dbName = db;
+                        }
+                        else
+                        {
+                            this._logger.LogWarning($"No db name for company {GetString(fields, "Spole_x010d_nost_x003a_")} -> using default {dbName}");
+                        }
+                    }
+                    else
+                    {
+                        this._logger.LogWarning($"No company value in form -> using default {dbName}");
+                    }
+
+                    this._logger.LogInformation($"TEST MODE -> real db will be {dbName}");
+                    dbName = _heliosSettings.DbName;
+
                     TabCisZam newEmployee = new TabCisZam();
                     // Personal identity
                     newEmployee.Prijmeni = GetString(fields, "P_x0159__x00ed_jmen_x00ed_");
@@ -116,8 +148,7 @@ public class Worker : BackgroundService
                     newEmployee.RodnePrijmeni = GetString(fields, "Rodn_x00e9_p_x0159__x00ed_jmen_x");
                     newEmployee.DatumNarozeni = GetDateTime(fields, "Datumnarozen_x00ed_");
                     newEmployee.MistoNarozeni = GetString(fields, "M_x00ed_stonarozen_x00ed_");
-                    newEmployee.RodneCislo = GetString(fields, "Rodn_x00e9__x010d__x00ed_slo");
-                    //newEmployee.RodneCislo = "830915/3578";
+                    newEmployee.RodneCislo = GetString(fields, "Rodn_x00e9__x010d__x00ed_slo") ?? "";
 
                     if (!string.IsNullOrWhiteSpace(GetString(fields, "Rodinn_x00fd_stav")))
                     {
@@ -142,7 +173,16 @@ public class Worker : BackgroundService
                     newEmployee.AdrTrvUlice = GetString(fields, "Ulice");
                     newEmployee.AdrTrvPopCislo = GetString(fields, "_x010c__x00ed_slodomu");
                     newEmployee.AdrTrvMisto = GetString(fields, "Obec_x002d__x010d__x00e1_stobce");
-                    newEmployee.AdrTrvPSC = GetString(fields, "PS_x010c_");
+                    string zip = GetString(fields, "PS_x010c_") ?? "";
+                    if (!string.IsNullOrWhiteSpace(zip))
+                    {
+                        string formattedZip = zip;
+                        if (formattedZip.Length >= 5)
+                        {
+                            formattedZip = $"{zip.Substring(0, 3)} {zip.Substring(3)}";
+                        }
+                        newEmployee.AdrTrvPSC = formattedZip;
+                    }
                     newEmployee.AdrTrvZeme = GetCountryISO(fields, "St_x00e1_t");
 
                     // Bank
@@ -158,7 +198,7 @@ public class Worker : BackgroundService
                     var request = new { row = payload };
                     this._logger.LogDebug($"Item {item.Id} -> calling helios - create record on view 86");
                     var hid = await _heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>(
-                        $"api/v1/browses/data/{_heliosSettings.DbName}/86", request);
+                        $"api/v1/browses/data/{dbName}/86", request);
                     this._logger.LogInformation($"Item {item.Id} -> record in TabCisZam created with helios id {hid}");
 
                     this._processedIdList.Add(item.Id ?? "");
