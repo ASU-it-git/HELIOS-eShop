@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
-namespace DF.Helios.HelperAPI.Helios.DTO
+namespace DF.Helios.Integration.Helios.DTO
 {
     public class TabObdobi
     {

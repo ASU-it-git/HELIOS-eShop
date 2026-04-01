@@ -243,9 +243,53 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                     //todo match list in helios
                     // newEmployee.Stredisko = "00100003001";
                     // newEmployee.Zakazka = "1100230867";
-                    newEmployee.Stredisko = GetString(fields, "_x00da_tvar_x002f_st_x0159_edisk");
-                    newEmployee.Zakazka = GetString(fields, "_x010c__x00ed_slozak_x00e1_zky_x");
-                    newEmployee.NakladovyOkruh = GetString(fields, "N_x00e1_kladov_x00fd_okruh_x003a");
+
+                    //test existence
+                    string? rawCostCenter = GetString(fields, "N_x00e1_kladov_x00fd_okruh_x003a");
+                    if (!string.IsNullOrWhiteSpace(rawCostCenter))
+                    {
+                        var callRes = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<object>>($"api/v1/browses/data/{dbName}/82?filter=TabNakladovyOkruh.Cislo like '{rawCostCenter}'");
+                        if (callRes.Count > 0)
+                        {
+                            newEmployee.NakladovyOkruh = rawCostCenter;
+                        }
+                        else
+                        {
+                            this._logger.LogWarning($"EMAIL: Nakladove stredisko {rawCostCenter} v db {dbName} nenalezeno");
+                        }
+                    }
+                    string? rawOrder = GetString(fields, "_x010c__x00ed_slozak_x00e1_zky_x");
+                    if (!string.IsNullOrWhiteSpace(rawOrder))
+                    {
+                        var callRes = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<object>>($"api/v1/browses/data/{dbName}/59?filter=TabZakazka.CisloZakazky like '{rawOrder}'");
+                        if (callRes.Count > 0)
+                        {
+                            newEmployee.Zakazka = rawOrder;
+                        }
+                        else
+                        {
+                            this._logger.LogWarning($"EMAIL: Zakazka {rawOrder} v db {dbName} nenalezena");
+                        }
+                    }
+                    string? rawDepartment = GetString(fields, "_x00da_tvar_x002f_st_x0159_edisk");
+                    if (!string.IsNullOrWhiteSpace(rawDepartment))
+                    {
+                        // get period info
+                        var periods = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabObdobi>>($"api/v1/browses/data/{dbName}/72?filter=TabObdobi.DatumUzaverky is null");
+
+                        var callRes = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<object>>($"api/v1/browses/data/{dbName}/4?period={periods.Rows.Max(q => q.Row.ID)}&filter=TabStrom.Cislo like '{rawDepartment}'");
+                        if (callRes.Count > 0)
+                        {
+                            newEmployee.Stredisko = rawDepartment;
+                        }
+                        else
+                        {
+                            this._logger.LogWarning($"EMAIL: Stredisko {rawDepartment} v db {dbName} nenalezena");
+                        }
+                    }
+
+
+
 
                     // profese se neresi -> helios api neumi
                     // string? position = GetString(fields, "Pracovn_x00ed_pozice_x003a_");
