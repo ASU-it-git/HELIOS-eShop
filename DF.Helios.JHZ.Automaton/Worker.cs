@@ -1,3 +1,4 @@
+using System.Text;
 using Azure.Identity;
 using DF.Helios.Integration.BL;
 using DF.Helios.Integration.Helios.DTO;
@@ -92,16 +93,37 @@ public class Worker : BackgroundService
                     requestConfig => { requestConfig.QueryParameters.Expand = ["fields"]; },
                     cancellationToken: stoppingToken);
 
-            //get all column names
+            //get all column names + debug data
             /*
             var columns = await graphClient.Sites[site.Id]
                 .Lists[_spSettings.ListName]
                 .Columns
                 .GetAsync(cancellationToken: stoppingToken);
 
-            foreach (var col in columns.Value) { Console.WriteLine($"{col.Name}->{col.DisplayName}"); }
-            */
+            Dictionary<string, string> columnsTranslator = columns.Value.ToDictionary(k => k.Name, v => v.DisplayName);
+            foreach (var spitem in items.Value)
+            {
+                var spfields2 = spitem.Fields.AdditionalData;
+               
+                StringBuilder sb = new StringBuilder();
+                int counter = 0;
+                foreach (var col in columnsTranslator)
+                {
+                    if (spfields2.ContainsKey(col.Key))
+                    {
+                        sb.AppendLine($"{col.Value}[{col.Key}]->{spfields2[col.Key]}");
+                        counter++;
+                    }
+                    else
+                    {
+                        sb.AppendLine($"{col.Value}[{col.Key}]-> ---null---");
+                    }
+                }
 
+                File.WriteAllText(Path.Combine("/Users/polenius/Work/df/aseta/sample_payloads", $"{counter}_{spitem.Id}.txt"), sb.ToString());
+            }
+            return;
+            */
 
             foreach (var item in items.Value)
             {
@@ -165,9 +187,35 @@ public class Worker : BackgroundService
                     }
 
                     // Identity documents
+                    string rawForeignFlag = GetString(fields, "Jsteciz_x00ed_st_x00e1_tn_x00ed_") ?? "NE";
+
                     newEmployee.StatniPrislus = GetCountryISO(fields, "St_x00e1_tn_x00ed_p_x0159__x00ed");
-                    newEmployee.CisloOP = GetString(fields, "_x010c__x00ed_sloOP_x002f_pasu");
-                    //newEmployee.PL = GetDateTime(fields, "Platnostdo_x003a_");
+                    if (rawForeignFlag == "NE")
+                    {
+                        newEmployee.CisloOP = GetString(fields, "_x010c__x00ed_sloOP_x002f_pasu");
+                        newEmployee.PlatnostOp = GetDateTime(fields, "PlatnostOP_x002f_pasu_CZ");
+                    }
+                    else
+                    {
+                        newEmployee.CisloPasu = GetString(fields, "_x010c__x00ed_sloOP_x002f_pasu");
+                        newEmployee.PlatnostPasu = GetDateTime(fields, "PlatnostOP_x002f_pasu_CZ");
+                        newEmployee.PasCountry = GetCountryISO(fields, "St_x00e1_tvyd_x00e1_n_x00ed__x000");
+                        newEmployee.SSN = GetString(fields, "Eviden_x010d_n_x00ed__x010d__x00");
+                        //newEmployee.FRC = GetString(fields, "_x010c__x00ed_sloOP_x002f_pasu");
+
+                        /*
+Rodné číslo přidělěné cizinci Ministerstvem vnitra ČR	RC_Cizinec
+Číslo víza/povolení k pobytu	TabCisZam.PovoleniKPobytu
+Účel pobytu	TabCisZam.UcelPobytu
+Platnost do:	TabCisZam.PovoleniKPobytuDo
+Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_Vydal
+Účel pobytu	TabCisZam.UcelPobytu
+*/
+                    }
+
+                    // Driving license
+                    newEmployee.DrivingLicense = GetString(fields, "_x0158_idi_x010d_sk_x00fd_pr_x010");
+                    //newEmployee.DrivingLicenseValid = GetDateTime(fields, "PlatnostOP_x002f_pasu_CZ");
 
                     // Address — permanent
                     newEmployee.AdrTrvUlice = GetString(fields, "Ulice");
@@ -190,9 +238,22 @@ public class Worker : BackgroundService
                     //newEmployee.IDUstavu = GetString(fields, "Banka");
 
                     // Employment
-                    //newEmployee.Stredisko = GetString(fields, "_x00da_tvar_x002f_st_x0159_edisk");
-                    //newEmployee.Zakazka = GetString(fields, "_x010c__x00ed_slozak_x00e1_zky_x");
-                    //newEmployee.NakladovyOkruh = GetString(fields, "N_x00e1_kladov_x00fd_okruh_x003a");
+
+
+                    //todo match list in helios
+                    // newEmployee.Stredisko = "00100003001";
+                    // newEmployee.Zakazka = "1100230867";
+                    newEmployee.Stredisko = GetString(fields, "_x00da_tvar_x002f_st_x0159_edisk");
+                    newEmployee.Zakazka = GetString(fields, "_x010c__x00ed_slozak_x00e1_zky_x");
+                    newEmployee.NakladovyOkruh = GetString(fields, "N_x00e1_kladov_x00fd_okruh_x003a");
+
+                    // profese se neresi -> helios api neumi
+                    // string? position = GetString(fields, "Pracovn_x00ed_pozice_x003a_");
+                    // if (!string.IsNullOrWhiteSpace(position))
+                    // {
+                    //     //newEmployee.Position = position;
+                    //     newEmployee.Position = "602";
+                    // }
 
                     var payload = newEmployee.GetHeliosMappedProperties();
                     var request = new { row = payload };
@@ -200,6 +261,44 @@ public class Worker : BackgroundService
                     var hid = await _heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>(
                         $"api/v1/browses/data/{dbName}/86", request);
                     this._logger.LogInformation($"Item {item.Id} -> record in TabCisZam created with helios id {hid}");
+
+                    // contacts
+                    // email
+                    string? rawemail = GetString(fields, "E_x002d_mail_x003a_");
+                    if (!string.IsNullOrWhiteSpace(rawemail))
+                    {
+                        Dictionary<string, object> contactPayload = new Dictionary<string, object>()
+                        {
+                            {"TabKontakty.IDCisZam",hid.Id},
+                            {"TabKontakty.Spojeni",rawemail},
+                            {"TabKontakty.Kam",1},
+                            {"TabKontakty.Druh",6}
+                        };
+                        request = new
+                        {
+                            row = contactPayload
+                        };
+                        await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{dbName}/116", request);
+                    }
+
+                    // teflefon
+                    string? rawphone = GetString(fields, "Telefon_x003a_");
+                    if (!string.IsNullOrWhiteSpace(rawphone))
+                    {
+                        Dictionary<string, object> contactPayload = new Dictionary<string, object>()
+                        {
+                            {"TabKontakty.IDCisZam",hid.Id},
+                            {"TabKontakty.Spojeni",rawphone},
+                            {"TabKontakty.Kam",1},
+                            {"TabKontakty.Druh",2}
+                        };
+                        request = new
+                        {
+                            row = contactPayload
+                        };
+                        await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{dbName}/116", request);
+                    }
+
 
                     this._processedIdList.Add(item.Id ?? "");
                     this.SaveState();

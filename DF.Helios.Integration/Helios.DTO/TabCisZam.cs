@@ -58,6 +58,38 @@ namespace DF.Helios.Integration.Helios.DTO
         [HeliosName("TabCisZam.CisloOP")]
         public string? CisloOP { get; set; }
 
+        [JsonPropertyName("TabCisZam.PlatnostPasu")]
+        [HeliosName("TabCisZam.PlatnostPasu")]
+        public string? CisloPasu { get; set; }
+
+        [JsonPropertyName("TabCisZam.PlatnostOP")]
+        [HeliosName("TabCisZam.PlatnostOP")]
+        public DateTime? PlatnostOp { get; set; }
+
+        [JsonPropertyName("TabCisZam.PlatnostPasu")]
+        [HeliosName("TabCisZam.PlatnostPasu")]
+        public DateTime? PlatnostPasu { get; set; }
+
+        [JsonPropertyName("TabCisZam.PasVydal_Zeme")]
+        [HeliosName("TabCisZam.PasVydal_Zeme")]
+        public string? PasCountry { get; set; }
+
+        [JsonPropertyName("TabCisZam.SSN_RC")]
+        [HeliosName("TabCisZam.SSN_RC")]
+        public string? SSN { get; set; }
+
+        [JsonPropertyName("TabCisZam.RC_Cizinec")]
+        [HeliosName("TabCisZam.RC_Cizinec")]
+        public string? FRC { get; set; }
+
+        [JsonPropertyName("TabCisZam.SkupinaRP")]
+        [HeliosName("TabCisZam.SkupinaRP")]
+        public string? DrivingLicense { get; set; }
+
+        [JsonPropertyName("TabCisZam.PlatnostRP")]
+        [HeliosName("TabCisZam.PlatnostRP")]
+        public DateTime? DrivingLicenseValid { get; set; }
+
         // Address
 
         [JsonPropertyName("TabCisZam.AdrTrvUlice")]
@@ -103,5 +135,12 @@ namespace DF.Helios.Integration.Helios.DTO
         [JsonPropertyName("TabCisZam.NakladovyOkruh")]
         [HeliosName("TabCisZam.NakladovyOkruh")]
         public string? NakladovyOkruh { get; set; }
+
+        [JsonPropertyName("TabCisZam.ProfeseAPI")]
+        [HeliosName("TabCisZam.ProfeseAPI")]
+        public string? Position
+        {
+            get; set;
+        }
     }
 }
