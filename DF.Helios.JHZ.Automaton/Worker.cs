@@ -103,15 +103,25 @@ public class Worker : BackgroundService
             Dictionary<string, string> columnsTranslator = columns.Value.ToDictionary(k => k.Name, v => v.DisplayName);
             foreach (var spitem in items.Value)
             {
+                if (spitem.Id != "104") { continue; }
                 var spfields2 = spitem.Fields.AdditionalData;
-               
+
                 StringBuilder sb = new StringBuilder();
                 int counter = 0;
                 foreach (var col in columnsTranslator)
                 {
                     if (spfields2.ContainsKey(col.Key))
                     {
-                        sb.AppendLine($"{col.Value}[{col.Key}]->{spfields2[col.Key]}");
+                        if (col.Key == "Datumnarozen_x00ed_")
+                        {
+                            Dictionary<string, object> data = new Dictionary<string, object>();
+                            data.Add("Datumnarozen_x00ed_", spfields2[col.Key]);
+                            sb.AppendLine($"{col.Value}[{col.Key}]->type {GetDateTime(data, "Datumnarozen_x00ed_")}");
+                        }
+                        else
+                        {
+                            sb.AppendLine($"{col.Value}[{col.Key}]->{spfields2[col.Key]}");
+                        }
                         counter++;
                     }
                     else
@@ -220,6 +230,7 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                     // Address — permanent
                     newEmployee.AdrTrvUlice = GetString(fields, "Ulice");
                     newEmployee.AdrTrvPopCislo = GetString(fields, "_x010c__x00ed_slodomu");
+                    newEmployee.AdrTrvOrCislo = GetString(fields, "_x010c__x00ed_sloeviden_x010d_n_") ?? "";
                     newEmployee.AdrTrvMisto = GetString(fields, "Obec_x002d__x010d__x00e1_stobce");
                     string zip = GetString(fields, "PS_x010c_") ?? "";
                     if (!string.IsNullOrWhiteSpace(zip))
@@ -232,6 +243,23 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                         newEmployee.AdrTrvPSC = formattedZip;
                     }
                     newEmployee.AdrTrvZeme = GetCountryISO(fields, "St_x00e1_t");
+
+                    // Address — contact
+                    newEmployee.AdrKorUlice = GetString(fields, "Ulice1");
+                    newEmployee.AdrKorPopCislo = GetString(fields, "_x010c__x00ed_slodomu1");
+                    newEmployee.AdrKorOrCislo = GetString(fields, "_x010c__x00ed_sloeviden_x010d_n_1") ?? "";
+                    newEmployee.AdrKorMisto = GetString(fields, "Obec_x002d__x010d__x00e1_stobce1");
+                    string zip2 = GetString(fields, "PS_x010c_1") ?? "";
+                    if (!string.IsNullOrWhiteSpace(zip2))
+                    {
+                        string formattedZip = zip2;
+                        if (formattedZip.Length >= 5)
+                        {
+                            formattedZip = $"{zip2.Substring(0, 3)} {zip2.Substring(3)}";
+                        }
+                        newEmployee.AdrKorPSC = formattedZip;
+                    }
+                    newEmployee.AdrKorZeme = GetCountryISO(fields, "St_x00e1_t1");
 
                     // Bank
                     //newEmployee.CisloUctu = GetString(fields, "_x010c__x00ed_slo_x00fa__x010d_t");
@@ -306,6 +334,12 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                         $"api/v1/browses/data/{dbName}/86", request);
                     this._logger.LogInformation($"Item {item.Id} -> record in TabCisZam created with helios id {hid}");
 
+                    /*
+Chyba v kontaktu - je tam nastaven Druh kontaktů Domů, ale musí být nastaveno Do zaměstnání (kolegyně nahlásili chybně zadání na Druh kontaktu Domů, ale musí být do zaměstnání)
+ 
+Druh spojení:10 (HROMADNĚ PRO EMAIL; Druh kontaktu:2 (Do zaměstnání); Spojení: vypsaný  email; - zaškrtnout vždy IDHromProEMailDef
+                    */
+
                     // contacts
                     // email
                     string? rawemail = GetString(fields, "E_x002d_mail_x003a_");
@@ -315,8 +349,8 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                         {
                             {"TabKontakty.IDCisZam",hid.Id},
                             {"TabKontakty.Spojeni",rawemail},
-                            {"TabKontakty.Kam",1},
-                            {"TabKontakty.Druh",6}
+                            {"TabKontakty.Kam",2},
+                            {"TabKontakty.Druh",10}
                         };
                         request = new
                         {
@@ -333,7 +367,7 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                         {
                             {"TabKontakty.IDCisZam",hid.Id},
                             {"TabKontakty.Spojeni",rawphone},
-                            {"TabKontakty.Kam",1},
+                            {"TabKontakty.Kam",2},
                             {"TabKontakty.Druh",2}
                         };
                         request = new
@@ -413,12 +447,11 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
 
     private DateTime? GetDateTime(Dictionary<string, object> fields, string key)
     {
-        if (fields.TryGetValue(key, out var value) && value is not null)
+        if (fields.TryGetValue(key, out var value) && value is DateTime dt)
         {
-            if (value is DateTime dt)
-                return dt;
-            if (DateTime.TryParse(value.ToString(), out var parsed))
-                return parsed;
+            // SharePoint date-only fields are stored as midnight local time in UTC.
+            // Adding 12 hours before taking the date avoids historical DST rule discrepancies.
+            return dt.AddHours(12).Date;
         }
         return null;
     }

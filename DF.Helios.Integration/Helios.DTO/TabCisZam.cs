@@ -100,6 +100,10 @@ namespace DF.Helios.Integration.Helios.DTO
         [HeliosName("TabCisZam.AdrTrvPopCislo")]
         public string? AdrTrvPopCislo { get; set; }
 
+        [JsonPropertyName("TabCisZam.AdrTrvOrCislo")]
+        [HeliosName("TabCisZam.AdrTrvOrCislo")]
+        public string? AdrTrvOrCislo { get; set; }
+
         [JsonPropertyName("TabCisZam.AdrTrvMisto")]
         [HeliosName("TabCisZam.AdrTrvMisto")]
         public string? AdrTrvMisto { get; set; }
@@ -111,6 +115,30 @@ namespace DF.Helios.Integration.Helios.DTO
         [JsonPropertyName("TabCisZam.AdrTrvZeme")]
         [HeliosName("TabCisZam.AdrTrvZeme")]
         public string? AdrTrvZeme { get; set; }
+
+        [JsonPropertyName("TabCisZam.AdrKontUlice")]
+        [HeliosName("TabCisZam.AdrKontUlice")]
+        public string? AdrKorUlice { get; set; }
+
+        [JsonPropertyName("TabCisZam.AdrKontPopCislo")]
+        [HeliosName("TabCisZam.AdrKontPopCislo")]
+        public string? AdrKorPopCislo { get; set; }
+
+        [JsonPropertyName("TabCisZam.AdrKontOrCislo")]
+        [HeliosName("TabCisZam.AdrKontOrCislo")]
+        public string? AdrKorOrCislo { get; set; }
+
+        [JsonPropertyName("TabCisZam.AdrKontMisto")]
+        [HeliosName("TabCisZam.AdrKontMisto")]
+        public string? AdrKorMisto { get; set; }
+
+        [JsonPropertyName("TabCisZam.AdrKontPSC")]
+        [HeliosName("TabCisZam.AdrKontPSC")]
+        public string? AdrKorPSC { get; set; }
+
+        [JsonPropertyName("TabCisZam.AdrKontZeme")]
+        [HeliosName("TabCisZam.AdrKontZeme")]
+        public string? AdrKorZeme { get; set; }
 
         // Bank
 
