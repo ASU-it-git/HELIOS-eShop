@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using Azure.Identity;
 using DF.Helios.Integration.BL;
@@ -9,6 +10,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Graph;
+using Microsoft.Graph.Models;
+using Microsoft.Graph.Users.Item.SendMail;
 
 namespace DF.Helios.JHZ.Automaton;
 
@@ -22,6 +25,8 @@ public class Worker : BackgroundService
     private readonly AutomatonSettings _automatonSettings;
     private readonly HeliosRestApiClientService _heliosService;
     private readonly ILogger<Worker> _logger;
+
+    private GraphServiceClient graphClient;
 
     /// <summary>
     /// List of processed IDs
@@ -81,7 +86,7 @@ public class Worker : BackgroundService
                 clientSecret: _spSettings.ClientSecret
             );
 
-            var graphClient = new GraphServiceClient(credential);
+            this.graphClient = new GraphServiceClient(credential);
 
             var site = await graphClient.Sites[_spSettings.SiteUrl]
                 .GetAsync(cancellationToken: stoppingToken);
@@ -141,6 +146,8 @@ public class Worker : BackgroundService
 
                 if (this._processedIdList.Contains(item.Id ?? "")) { continue; }
 
+                string employeeName = "???";
+
                 try
                 {
                     this._logger.LogInformation($"Start processing of record with sp id {item.Id}");
@@ -151,6 +158,8 @@ public class Worker : BackgroundService
                     {
                         fields.Add(field, spfields[field]);
                     }
+
+                    employeeName = $"{GetString(fields, "Jm_x00e9_no")} {GetString(fields, "P_x0159__x00ed_jmen_x00ed_")}";
 
                     string dbName = _heliosSettings.DbName;
                     if (!string.IsNullOrWhiteSpace(GetString(fields, "Spole_x010d_nost_x003a_")))
@@ -167,11 +176,13 @@ public class Worker : BackgroundService
                     }
                     else
                     {
-                        this._logger.LogWarning($"No company value in form -> using default {dbName}");
+                        throw new Exception("No company value in form - cannot determine db to use");
                     }
 
                     this._logger.LogInformation($"TEST MODE -> real db will be {dbName}");
                     dbName = _heliosSettings.DbName;
+
+                    List<string> errorLog = new List<string>();
 
                     TabCisZam newEmployee = new TabCisZam();
                     // Personal identity
@@ -284,6 +295,7 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                         else
                         {
                             this._logger.LogWarning($"EMAIL: Nakladove stredisko {rawCostCenter} v db {dbName} nenalezeno");
+                            errorLog.Add($"Nakladove stredisko {rawCostCenter} v db {dbName} nenalezeno");
                         }
                     }
                     string? rawOrder = GetString(fields, "_x010c__x00ed_slozak_x00e1_zky_x");
@@ -297,6 +309,7 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                         else
                         {
                             this._logger.LogWarning($"EMAIL: Zakazka {rawOrder} v db {dbName} nenalezena");
+                            errorLog.Add($"Zakazka {rawOrder} v db {dbName} nenalezena");
                         }
                     }
                     string? rawDepartment = GetString(fields, "_x00da_tvar_x002f_st_x0159_edisk");
@@ -313,10 +326,9 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                         else
                         {
                             this._logger.LogWarning($"EMAIL: Stredisko {rawDepartment} v db {dbName} nenalezena");
+                            errorLog.Add($"Stredisko {rawDepartment} v db {dbName} nenalezena");
                         }
                     }
-
-
 
 
                     // profese se neresi -> helios api neumi
@@ -356,7 +368,15 @@ Druh spojení:10 (HROMADNĚ PRO EMAIL; Druh kontaktu:2 (Do zaměstnání); Spoje
                         {
                             row = contactPayload
                         };
-                        await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{dbName}/116", request);
+                        try
+                        {
+                            await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{dbName}/116", request);
+                        }
+                        catch (Exception semiEx)
+                        {
+                            this._logger.LogError(semiEx, "Failed to create associated email record");
+                            errorLog.Add($"Nepodařilo se nastavit email");
+                        }
                     }
 
                     // teflefon
@@ -374,23 +394,88 @@ Druh spojení:10 (HROMADNĚ PRO EMAIL; Druh kontaktu:2 (Do zaměstnání); Spoje
                         {
                             row = contactPayload
                         };
-                        await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{dbName}/116", request);
+                        try
+                        {
+                            await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{dbName}/116", request);
+                        }
+                        catch (Exception semiEx)
+                        {
+                            this._logger.LogError(semiEx, "Failed to create associated phone record");
+                            errorLog.Add($"Nepodařilo se nastavit telefon");
+                        }
                     }
 
-
-                    this._processedIdList.Add(item.Id ?? "");
-                    this.SaveState();
+                    await this.SendEmail(employeeName, true, errorLog, stoppingToken);
                 }
                 catch (Exception itemFailEx)
                 {
                     this._logger.LogError(itemFailEx, $"Failed to create helios record for item {item.Id} - {itemFailEx.Message}");
+                    // send error email
+                    await this.SendEmail(employeeName, false, new List<string>() { itemFailEx.Message }, stoppingToken);
                 }
+
+                this._processedIdList.Add(item.Id ?? "");
+                this.SaveState();
             }
         }
         catch (Exception sharepointEx)
         {
             this._logger.LogError(sharepointEx, $"Failed to handle SharePoint data get - {sharepointEx.Message}");
         }
+    }
+
+    private async Task SendEmail(string name, bool recordCreated, List<string> errMessages, CancellationToken stoppingToken)
+    {
+        string status = "OK";
+        if (recordCreated && errMessages.Count > 0)
+        {
+            status = "Založeno se změnami";
+        }
+        else if (!recordCreated)
+        {
+            status = "nepodařilo se založit záznam";
+        }
+
+        string contentDetail = "<p>";
+        if (recordCreated)
+        {
+            if (errMessages.Count > 0)
+            {
+                contentDetail += "<span style='color:Orange'>položka založena, níže seznam problematikcých hodnot<span><br/>";
+                contentDetail += "<ul>";
+                contentDetail += $"{string.Join("", errMessages.Select(q => $"<li>{q}</li>"))}";
+                contentDetail += "</ul>";
+            }
+            else
+            {
+                contentDetail += "<span style='color:MediumSeaGreen'>vše v pořádku</span>";
+            }
+        }
+        else
+        {
+            contentDetail += $"chyba vrácená helios: <span style='color:Tomato'>{string.Join("<br/>", errMessages)}</span>";
+        }
+        contentDetail += "</p>";
+
+        await graphClient.Users[this._automatonSettings.NotifEmailSender]
+            .SendMail
+            .PostAsync(new SendMailPostRequestBody
+            {
+                Message = new Message
+                {
+                    Subject = string.Format(this._automatonSettings.MotifEmailSubject, status),
+                    Body = new ItemBody
+                    {
+                        ContentType = BodyType.Html,
+                        Content = $"<p>Importovaný zaměstnanec: <i>{name}</i></p><br/><br/>{contentDetail}"
+                    },
+                    ToRecipients = new List<Recipient>(this._automatonSettings.NotifEmailRecipients.Select(q => new Recipient() { EmailAddress = new EmailAddress() { Address = q } })),
+                    BccRecipients = new List<Recipient>() { new Recipient() { EmailAddress = new EmailAddress() { Address = "jindrich.brezina@datafriends.cz" } } }
+                },
+                SaveToSentItems = false
+            },
+            cancellationToken: stoppingToken);
+        this._logger.LogInformation("notification email sent");
     }
 
     private string StorageFilePath { get { return Path.Combine(AppContext.BaseDirectory, "logs", "state.json"); } }
