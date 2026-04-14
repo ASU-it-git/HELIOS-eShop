@@ -108,7 +108,7 @@ public class Worker : BackgroundService
             Dictionary<string, string> columnsTranslator = columns.Value.ToDictionary(k => k.Name, v => v.DisplayName);
             foreach (var spitem in items.Value)
             {
-                if (spitem.Id != "104") { continue; }
+                if (spitem.Id != "134") { continue; }
                 var spfields2 = spitem.Fields.AdditionalData;
 
                 StringBuilder sb = new StringBuilder();
@@ -214,7 +214,7 @@ public class Worker : BackgroundService
                     newEmployee.StatniPrislus = GetCountryISO(fields, "St_x00e1_tn_x00ed_p_x0159__x00ed");
                     if (rawForeignFlag == "NE")
                     {
-                        newEmployee.CisloOP = GetString(fields, "_x010c__x00ed_sloOP_x002f_pasu");
+                        newEmployee.CisloOP = GetString(fields, "_x010c__x00ed_sloOP_x002f_pasu_C");
                         newEmployee.PlatnostOp = GetDateTime(fields, "PlatnostOP_x002f_pasu_CZ");
                     }
                     else
@@ -362,8 +362,9 @@ Druh spojení:10 (HROMADNĚ PRO EMAIL; Druh kontaktu:2 (Do zaměstnání); Spoje
                         {
                             {"TabKontakty.IDCisZam",hid.Id},
                             {"TabKontakty.Spojeni",rawemail},
-                            {"TabKontakty.Kam",2},
-                            {"TabKontakty.Druh",10}
+                            {"TabKontakty.Kam",0},
+                            {"TabKontakty.Druh",10},
+                            {"TabKontakty.IDHromProEMailDef",1}
                         };
                         request = new
                         {
@@ -388,7 +389,7 @@ Druh spojení:10 (HROMADNĚ PRO EMAIL; Druh kontaktu:2 (Do zaměstnání); Spoje
                         {
                             {"TabKontakty.IDCisZam",hid.Id},
                             {"TabKontakty.Spojeni",rawphone},
-                            {"TabKontakty.Kam",2},
+                            {"TabKontakty.Kam",0},
                             {"TabKontakty.Druh",2}
                         };
                         request = new
