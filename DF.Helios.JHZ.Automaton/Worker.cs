@@ -192,7 +192,8 @@ public class Worker : BackgroundService
                     newEmployee.DatumNarozeni = GetDateTime(fields, "Datumnarozen_x00ed_");
                     newEmployee.MistoNarozeni = GetString(fields, "M_x00ed_stonarozen_x00ed_");
                     newEmployee.RodneCislo = GetString(fields, "Rodn_x00e9__x010d__x00ed_slo") ?? "";
-
+                    newEmployee.Narodnost = GetString(fields, "N_x00e1_rodnost") ?? "";
+                    newEmployee.StatNarozeni = GetCountryISO(fields, "Zem_x011b_narozen_x00ed_") ?? "";
                     if (!string.IsNullOrWhiteSpace(GetString(fields, "Rodinn_x00fd_stav")))
                     {
                         newEmployee.RodinnyStav = HeliosSupportLists.MARIAGESTATE2CODE[GetString(fields, "Rodinn_x00fd_stav")];

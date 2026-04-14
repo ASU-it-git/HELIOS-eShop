@@ -170,5 +170,19 @@ namespace DF.Helios.Integration.Helios.DTO
         {
             get; set;
         }
+
+        [JsonPropertyName("TabCisZam.Narodnost")]
+        [HeliosName("TabCisZam.Narodnost")]
+        public string? Narodnost
+        {
+            get; set;
+        }
+
+        [JsonPropertyName("TabCisZam.StatNarozeni")]
+        [HeliosName("TabCisZam.StatNarozeni")]
+        public string? StatNarozeni
+        {
+            get; set;
+        }
     }
 }
