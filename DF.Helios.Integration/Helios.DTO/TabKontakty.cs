@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace DF.Helios.HelperAPI.Helios.DTO
+namespace DF.Helios.Integration.Helios.DTO
 {
     public class TabKontakty
     {

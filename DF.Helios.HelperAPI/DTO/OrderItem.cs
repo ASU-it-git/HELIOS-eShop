@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using DF.Helios.HelperAPI.BL;
+using DF.Helios.Integration.BL;
 
 namespace DF.Helios.HelperAPI.DTO
 {
