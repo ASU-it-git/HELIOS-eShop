@@ -247,12 +247,12 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                     string zip = GetString(fields, "PS_x010c_") ?? "";
                     if (!string.IsNullOrWhiteSpace(zip))
                     {
-                        string formattedZip = zip;
-                        if (formattedZip.Length >= 5)
+                        string formattedZip2 = zip;
+                        if (formattedZip2.Length >= 5)
                         {
-                            formattedZip = $"{zip.Substring(0, 3)} {zip.Substring(3)}";
+                            formattedZip2 = $"{zip.Substring(0, 3)} {zip.Substring(3)}";
                         }
-                        newEmployee.AdrTrvPSC = formattedZip;
+                        newEmployee.AdrTrvPSC = formattedZip2;
                     }
                     newEmployee.AdrTrvZeme = GetCountryISO(fields, "St_x00e1_t");
 
@@ -262,9 +262,9 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                     newEmployee.AdrKorOrCislo = GetString(fields, "_x010c__x00ed_sloeviden_x010d_n_1") ?? "";
                     newEmployee.AdrKorMisto = GetString(fields, "Obec_x002d__x010d__x00e1_stobce1");
                     string zip2 = GetString(fields, "PS_x010c_1") ?? "";
+                    string formattedZip = zip2;
                     if (!string.IsNullOrWhiteSpace(zip2))
                     {
-                        string formattedZip = zip2;
                         if (formattedZip.Length >= 5)
                         {
                             formattedZip = $"{zip2.Substring(0, 3)} {zip2.Substring(3)}";
@@ -272,6 +272,17 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                         newEmployee.AdrKorPSC = formattedZip;
                     }
                     newEmployee.AdrKorZeme = GetCountryISO(fields, "St_x00e1_t1");
+
+                    // Address — contact - duplicate requested by customer
+                    newEmployee.AdrPrechUlice = GetString(fields, "Ulice1");
+                    newEmployee.AdrPrechPopCislo = GetString(fields, "_x010c__x00ed_slodomu1");
+                    newEmployee.AdrPrechOrCislo = GetString(fields, "_x010c__x00ed_sloeviden_x010d_n_1") ?? "";
+                    newEmployee.AdrPrechMisto = GetString(fields, "Obec_x002d__x010d__x00e1_stobce1");
+                    if (!string.IsNullOrWhiteSpace(zip2))
+                    {
+                        newEmployee.AdrPrechPSC = formattedZip;
+                    }
+                    newEmployee.AdrPrechZeme = GetCountryISO(fields, "St_x00e1_t1");
 
                     // Bank
                     //newEmployee.CisloUctu = GetString(fields, "_x010c__x00ed_slo_x00fa__x010d_t");

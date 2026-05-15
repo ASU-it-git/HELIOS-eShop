@@ -140,6 +140,30 @@ namespace DF.Helios.Integration.Helios.DTO
         [HeliosName("TabCisZam.AdrKontZeme")]
         public string? AdrKorZeme { get; set; }
 
+        [JsonPropertyName("TabCisZam.AdrPrechUlice")]
+        [HeliosName("TabCisZam.AdrPrechUlice")]
+        public string? AdrPrechUlice { get; set; }
+
+        [JsonPropertyName("TabCisZam.AdrPrechPopCislo")]
+        [HeliosName("TabCisZam.AdrPrechPopCislo")]
+        public string? AdrPrechPopCislo { get; set; }
+
+        [JsonPropertyName("TabCisZam.AdrPrechOrCislo")]
+        [HeliosName("TabCisZam.AdrPrechOrCislo")]
+        public string? AdrPrechOrCislo { get; set; }
+
+        [JsonPropertyName("TabCisZam.AdrPrechMisto")]
+        [HeliosName("TabCisZam.AdrPrechMisto")]
+        public string? AdrPrechMisto { get; set; }
+
+        [JsonPropertyName("TabCisZam.AdrPrechPSC")]
+        [HeliosName("TabCisZam.AdrPrechPSC")]
+        public string? AdrPrechPSC { get; set; }
+
+        [JsonPropertyName("TabCisZam.AdrPrechZeme")]
+        [HeliosName("TabCisZam.AdrPrechZeme")]
+        public string? AdrPrechZeme { get; set; }
+
         // Bank
 
         [JsonPropertyName("TabBankSpojeni.CisloUctu")]
