@@ -58,8 +58,8 @@ namespace DF.Helios.Integration.Helios.DTO
         [HeliosName("TabCisZam.CisloOP")]
         public string? CisloOP { get; set; }
 
-        [JsonPropertyName("TabCisZam.PlatnostPasu")]
-        [HeliosName("TabCisZam.PlatnostPasu")]
+        [JsonPropertyName("TabCisZam.CisloPasu")]
+        [HeliosName("TabCisZam.CisloPasu")]
         public string? CisloPasu { get; set; }
 
         [JsonPropertyName("TabCisZam.PlatnostOP")]

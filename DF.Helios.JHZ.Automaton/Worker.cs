@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Azure.Identity;
 using DF.Helios.Integration.BL;
@@ -184,6 +185,22 @@ public class Worker : BackgroundService
 
                     List<string> errorLog = new List<string>();
 
+                    string rc = GetString(fields, "Rodn_x00e9__x010d__x00ed_slo") ?? "";
+                    //test if we have. already this RC
+                    bool isNewRc = true;
+                    int? employeeSYSID = null;
+                    if (!string.IsNullOrWhiteSpace(rc))
+                    {
+                        var callRes = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabCisZam>>($"api/v1/browses/data/{dbName}/86?filter=TabCisZam.RodneCislo like '{rc}'");
+                        if (callRes.Count > 0)
+                        {
+                            employeeSYSID = callRes.Rows.First().Row.ID;
+                            this._logger.LogWarning($"EMAIL: Zaměstnanace s tímto RČ už existuje, aktualizujeme [SYSID:{employeeSYSID}]");
+                            errorLog.Add($"Zaměstnanace s tímto RČ už existuje, aktualizujeme");
+                            isNewRc = false;
+                        }
+                    }
+
                     TabCisZam newEmployee = new TabCisZam();
                     // Personal identity
                     newEmployee.Prijmeni = GetString(fields, "P_x0159__x00ed_jmen_x00ed_");
@@ -191,7 +208,7 @@ public class Worker : BackgroundService
                     newEmployee.RodnePrijmeni = GetString(fields, "Rodn_x00e9_p_x0159__x00ed_jmen_x");
                     newEmployee.DatumNarozeni = GetDateTime(fields, "Datumnarozen_x00ed_");
                     newEmployee.MistoNarozeni = GetString(fields, "M_x00ed_stonarozen_x00ed_");
-                    newEmployee.RodneCislo = GetString(fields, "Rodn_x00e9__x010d__x00ed_slo") ?? "";
+                    newEmployee.RodneCislo = rc;
                     newEmployee.Narodnost = GetString(fields, "N_x00e1_rodnost") ?? "";
                     newEmployee.StatNarozeni = GetCountryISO(fields, "Zem_x011b_narozen_x00ed_") ?? "";
                     if (!string.IsNullOrWhiteSpace(GetString(fields, "Rodinn_x00fd_stav")))
@@ -324,23 +341,25 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                             errorLog.Add($"Zakazka {rawOrder} v db {dbName} nenalezena");
                         }
                     }
-                    string? rawDepartment = GetString(fields, "_x00da_tvar_x002f_st_x0159_edisk");
-                    if (!string.IsNullOrWhiteSpace(rawDepartment))
-                    {
-                        // get period info
-                        var periods = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabObdobi>>($"api/v1/browses/data/{dbName}/72?filter=TabObdobi.DatumUzaverky is null");
 
-                        var callRes = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<object>>($"api/v1/browses/data/{dbName}/4?period={periods.Rows.Max(q => q.Row.ID)}&filter=TabStrom.Cislo like '{rawDepartment}'");
-                        if (callRes.Count > 0)
-                        {
-                            newEmployee.Stredisko = rawDepartment;
-                        }
-                        else
-                        {
-                            this._logger.LogWarning($"EMAIL: Stredisko {rawDepartment} v db {dbName} nenalezena");
-                            errorLog.Add($"Stredisko {rawDepartment} v db {dbName} nenalezena");
-                        }
-                    }
+                    //REQESTED REMOVE BY ASETA
+                    // string? rawDepartment = GetString(fields, "_x00da_tvar_x002f_st_x0159_edisk");
+                    // if (!string.IsNullOrWhiteSpace(rawDepartment))
+                    // {
+                    //     // get period info
+                    //     var periods = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabObdobi>>($"api/v1/browses/data/{dbName}/72?filter=TabObdobi.DatumUzaverky is null");
+
+                    //     var callRes = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<object>>($"api/v1/browses/data/{dbName}/4?period={periods.Rows.Max(q => q.Row.ID)}&filter=TabStrom.Cislo like '{rawDepartment}'");
+                    //     if (callRes.Count > 0)
+                    //     {
+                    //         newEmployee.Stredisko = rawDepartment;
+                    //     }
+                    //     else
+                    //     {
+                    //         this._logger.LogWarning($"EMAIL: Stredisko {rawDepartment} v db {dbName} nenalezena");
+                    //         errorLog.Add($"Stredisko {rawDepartment} v db {dbName} nenalezena");
+                    //     }
+                    // }
 
 
                     // profese se neresi -> helios api neumi
@@ -354,24 +373,40 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
                     var payload = newEmployee.GetHeliosMappedProperties();
                     var request = new { row = payload };
                     this._logger.LogDebug($"Item {item.Id} -> calling helios - create record on view 86");
-                    var hid = await _heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>(
-                        $"api/v1/browses/data/{dbName}/86", request);
-                    this._logger.LogInformation($"Item {item.Id} -> record in TabCisZam created with helios id {hid}");
-
-                    /*
-Chyba v kontaktu - je tam nastaven Druh kontaktů Domů, ale musí být nastaveno Do zaměstnání (kolegyně nahlásili chybně zadání na Druh kontaktu Domů, ale musí být do zaměstnání)
- 
-Druh spojení:10 (HROMADNĚ PRO EMAIL; Druh kontaktu:2 (Do zaměstnání); Spojení: vypsaný  email; - zaškrtnout vždy IDHromProEMailDef
-                    */
+                    if (isNewRc)
+                    {
+                        employeeSYSID = (await _heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>(
+                            $"api/v1/browses/data/{dbName}/86", request)).Id;
+                    }
+                    else
+                    {
+                        await _heliosService.PutToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>(
+                                                    $"api/v1/browses/data/{dbName}/86/{employeeSYSID}", request);
+                    }
+                    this._logger.LogInformation($"Item {item.Id} -> record in TabCisZam {(isNewRc ? "created" : "updated")} with helios id {employeeSYSID}");
 
                     // contacts
                     // email
                     string? rawemail = GetString(fields, "E_x002d_mail_x003a_");
+
+
+
                     if (!string.IsNullOrWhiteSpace(rawemail))
                     {
+                        // manage update query if needed
+                        int? mailrecId = null;
+                        if (!isNewRc)
+                        {
+                            var callRes = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKontakty>>($"api/v1/browses/data/{dbName}/116?filter=TabKontakty.IDCisZam={employeeSYSID ?? -1} and TabKontakty.Druh=10");
+                            if (callRes.Count > 0)
+                            {
+                                mailrecId = callRes.Rows.First().Row.ID;
+                            }
+                            this._logger.LogInformation($"Email update - {mailrecId != null}");
+                        }
                         Dictionary<string, object> contactPayload = new Dictionary<string, object>()
                         {
-                            {"TabKontakty.IDCisZam",hid.Id},
+                            {"TabKontakty.IDCisZam",employeeSYSID??-1},
                             {"TabKontakty.Spojeni",rawemail},
                             {"TabKontakty.Kam",0},
                             {"TabKontakty.Druh",10},
@@ -383,7 +418,14 @@ Druh spojení:10 (HROMADNĚ PRO EMAIL; Druh kontaktu:2 (Do zaměstnání); Spoje
                         };
                         try
                         {
-                            await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{dbName}/116", request);
+                            if (mailrecId == null)
+                            {
+                                await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{dbName}/116", request);
+                            }
+                            else
+                            {
+                                await this._heliosService.PutToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{dbName}/116/{mailrecId}", request);
+                            }
                         }
                         catch (Exception semiEx)
                         {
@@ -396,9 +438,20 @@ Druh spojení:10 (HROMADNĚ PRO EMAIL; Druh kontaktu:2 (Do zaměstnání); Spoje
                     string? rawphone = GetString(fields, "Telefon_x003a_");
                     if (!string.IsNullOrWhiteSpace(rawphone))
                     {
+                        // manage update query if needed
+                        int? phonerecId = null;
+                        if (!isNewRc)
+                        {
+                            var callRes = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabKontakty>>($"api/v1/browses/data/{dbName}/116?filter=TabKontakty.IDCisZam={employeeSYSID ?? -1} and TabKontakty.Druh=2");
+                            if (callRes.Count > 0)
+                            {
+                                phonerecId = callRes.Rows.First().Row.ID;
+                            }
+                            this._logger.LogInformation($"Phone update - {phonerecId != null}");
+                        }
                         Dictionary<string, object> contactPayload = new Dictionary<string, object>()
                         {
-                            {"TabKontakty.IDCisZam",hid.Id},
+                            {"TabKontakty.IDCisZam",employeeSYSID??-1},
                             {"TabKontakty.Spojeni",rawphone},
                             {"TabKontakty.Kam",0},
                             {"TabKontakty.Druh",2}
@@ -409,7 +462,14 @@ Druh spojení:10 (HROMADNĚ PRO EMAIL; Druh kontaktu:2 (Do zaměstnání); Spoje
                         };
                         try
                         {
-                            await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{dbName}/116", request);
+                            if (phonerecId == null)
+                            {
+                                await this._heliosService.PostToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{dbName}/116", request);
+                            }
+                            else
+                            {
+                                await this._heliosService.PutToProtectedApiAsync<dynamic, HeliosNewObjectIdDto>($"api/v1/browses/data/{dbName}/116/{phonerecId}", request);
+                            }
                         }
                         catch (Exception semiEx)
                         {
