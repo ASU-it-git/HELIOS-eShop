@@ -47,3 +47,4 @@ coverage/
 # Ignore EF Core migration files
 Migrations/
 
+*.lscache
