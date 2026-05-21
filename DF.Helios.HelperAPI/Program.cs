@@ -50,6 +50,9 @@ builder.Services.AddAuthorization();
 builder.Services.Configure<HeliosApiSettings>(
     builder.Configuration.GetSection("HeliosApiSettings")
 );
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<HeliosApiSettings>>().Value
+);
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
