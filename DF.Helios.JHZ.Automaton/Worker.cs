@@ -30,11 +30,6 @@ public class Worker : BackgroundService
     private GraphServiceClient graphClient;
 
     /// <summary>
-    /// List of processed IDs
-    /// </summary>
-    private List<string> _processedIdList = new List<string>();
-
-    /// <summary>
     /// Create instnace of worker service
     /// </summary>
     /// <param name="heliosSettings">settings for helios api communication</param>
@@ -54,8 +49,6 @@ public class Worker : BackgroundService
         _automatonSettings = automatonSettings.Value;
         _heliosService = heliosService;
         _logger = logger;
-
-        this._processedIdList = this.LoadState();
     }
 
     /// <inheritdoc/>
@@ -96,7 +89,12 @@ public class Worker : BackgroundService
                 .Lists[_spSettings.ListName]
                 .Items
                 .GetAsync(
-                    requestConfig => { requestConfig.QueryParameters.Expand = ["fields"]; },
+                    requestConfig =>
+                    {
+                        requestConfig.QueryParameters.Expand = ["fields"];
+                        requestConfig.QueryParameters.Filter = $"fields/{ResolveKey("PrevedenoDoHelios")} eq false or fields/{ResolveKey("PrevedenoDoHelios")} eq null";
+                        requestConfig.Headers.Add("Prefer", "HonorNonIndexedQueriesWarningMayFailRandomly");
+                    },
                     cancellationToken: stoppingToken);
 
             //get all column names + debug data
@@ -144,8 +142,6 @@ public class Worker : BackgroundService
             foreach (var item in items.Value)
             {
                 if (stoppingToken.IsCancellationRequested) break;
-
-                if (this._processedIdList.Contains(item.Id ?? "")) { continue; }
 
                 string employeeName = "???";
 
@@ -426,7 +422,7 @@ public class Worker : BackgroundService
                         }
                     }
 
-                    // teflefon
+                    // telefon
                     string? rawphone = GetString(fields, "Telefon_x003a_");
                     if (!string.IsNullOrWhiteSpace(rawphone))
                     {
@@ -479,8 +475,21 @@ public class Worker : BackgroundService
                     await this.SendEmail(employeeName, false, new List<string>() { itemFailEx.Message }, stoppingToken);
                 }
 
-                this._processedIdList.Add(item.Id ?? "");
-                this.SaveState();
+                // mark in sp
+                try
+                {
+                    var markFields = new FieldValueSet();
+                    markFields.AdditionalData = new Dictionary<string, object> { { ResolveKey("PrevedenoDoHelios"), true } };
+                    await graphClient.Sites[site.Id]
+                        .Lists[_spSettings.ListName]
+                        .Items[item.Id]
+                        .Fields
+                        .PatchAsync(markFields, cancellationToken: stoppingToken);
+                }
+                catch (Exception updateex)
+                {
+                    this._logger.LogError(updateex, "Cannot update item in sp");
+                }
             }
         }
         catch (Exception sharepointEx)
@@ -547,42 +556,6 @@ public class Worker : BackgroundService
             cancellationToken: stoppingToken);
         this._logger.LogInformation("notification email sent");
     }
-
-    private string StorageFilePath { get { return Path.Combine(AppContext.BaseDirectory, "logs", "state.json"); } }
-
-    private void SaveState()
-    {
-        try
-        {
-            File.WriteAllText(this.StorageFilePath, System.Text.Json.JsonSerializer.Serialize(this._processedIdList));
-        }
-        catch (Exception ex)
-        {
-            this._logger.LogError(ex, "Failed to save processedIdList to disk");
-        }
-    }
-
-    private List<string> LoadState()
-    {
-        try
-        {
-            if (File.Exists(this.StorageFilePath))
-            {
-                return System.Text.Json.JsonSerializer.Deserialize<List<string>>(File.ReadAllText(this.StorageFilePath)) ?? new List<string>();
-            }
-            else
-            {
-                return new List<string>();
-            }
-        }
-        catch (Exception ex)
-        {
-            this._logger.LogError(ex, "Failed to load processedIdList from disk");
-            return new List<string>();
-        }
-
-    }
-
     private string ResolveKey(string key) =>
         _automatonSettings.FieldNameMapping.TryGetValue(key, out var mapped) ? mapped : key;
 
