@@ -7,6 +7,8 @@ using Microsoft.Extensions.Hosting;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("DF", Serilog.Events.LogEventLevel.Debug)
     .WriteTo.Console()
     .WriteTo.File(
         path: Path.Combine(AppContext.BaseDirectory, "logs", "automaton-.log"),

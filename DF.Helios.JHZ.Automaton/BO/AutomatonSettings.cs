@@ -13,15 +13,31 @@ public class AutomatonSettings
     /// <summary>
     /// Notification Email - to recipients list
     /// </summary>
-    public List<string> NotifEmailRecipients {get;set;} = new List<string>(); 
+    public List<string> NotifEmailRecipients { get; set; } = new List<string>();
 
     /// <summary>
     /// Notification Email - Subject text
     /// </summary>
-    public string MotifEmailSubject {get;set;} = "Notification";
+    public string MotifEmailSubject { get; set; } = "Notification";
 
     /// <summary>
     /// Notification Email - Sender Email
     /// </summary>
-    public required string NotifEmailSender {get;set;}    
+    public required string NotifEmailSender { get; set; }
+
+    /// <summary>
+    /// Maps canonical SP field names (dotaznik format) to actual field names in the target SharePoint list.
+    /// Empty = identity (field name equals canonical name).
+    /// </summary>
+    public Dictionary<string, string> FieldNameMapping { get; set; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// Maps company names to Helios database names. Overrides the hardcoded DbMapper dictionary.
+    /// </summary>
+    public Dictionary<string, string> DatabaseMapping { get; set; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// True/False switch to enable email sending
+    /// </summary>
+    public bool EnableEmailing { get; set; } = false;
 }

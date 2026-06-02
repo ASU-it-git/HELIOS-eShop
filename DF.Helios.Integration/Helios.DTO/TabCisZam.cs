@@ -74,10 +74,6 @@ namespace DF.Helios.Integration.Helios.DTO
         [HeliosName("TabCisZam.PasVydal_Zeme")]
         public string? PasCountry { get; set; }
 
-        [JsonPropertyName("TabCisZam.SSN_RC")]
-        [HeliosName("TabCisZam.SSN_RC")]
-        public string? SSN { get; set; }
-
         [JsonPropertyName("TabCisZam.RC_Cizinec")]
         [HeliosName("TabCisZam.RC_Cizinec")]
         public string? FRC { get; set; }

@@ -165,7 +165,7 @@ public class Worker : BackgroundService
                     string dbName = _heliosSettings.DbName;
                     if (!string.IsNullOrWhiteSpace(GetString(fields, "Spole_x010d_nost_x003a_")))
                     {
-                        string? db = DbMapper.GetDatabaseName(GetString(fields, "Spole_x010d_nost_x003a_") ?? "", false);
+                        string? db = DbMapper.GetDatabaseName(_automatonSettings.DatabaseMapping, GetString(fields, "Spole_x010d_nost_x003a_") ?? "", false);
                         if (db != null)
                         {
                             dbName = db;
@@ -239,17 +239,9 @@ public class Worker : BackgroundService
                         newEmployee.CisloPasu = GetString(fields, "_x010c__x00ed_sloOP_x002f_pasu");
                         newEmployee.PlatnostPasu = GetDateTime(fields, "PlatnostOP_x002f_pasu_CZ");
                         newEmployee.PasCountry = GetCountryISO(fields, "St_x00e1_tvyd_x00e1_n_x00ed__x000");
-                        newEmployee.SSN = GetString(fields, "Eviden_x010d_n_x00ed__x010d__x00");
-                        //newEmployee.FRC = GetString(fields, "_x010c__x00ed_sloOP_x002f_pasu");
-
-                        /*
-Rodné číslo přidělěné cizinci Ministerstvem vnitra ČR	RC_Cizinec
-Číslo víza/povolení k pobytu	TabCisZam.PovoleniKPobytu
-Účel pobytu	TabCisZam.UcelPobytu
-Platnost do:	TabCisZam.PovoleniKPobytuDo
-Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_Vydal
-Účel pobytu	TabCisZam.UcelPobytu
-*/
+                        //newEmployee.SSN = GetString(fields, "Eviden_x010d_n_x00ed__x010d__x00");
+                        //newEmployee.FRC = GetString(fields, "Eviden_x010d_n_x00ed__x010d__x00");
+                        newEmployee.FRC = rc;
                     }
 
                     // Driving license
@@ -499,6 +491,11 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
 
     private async Task SendEmail(string name, bool recordCreated, List<string> errMessages, CancellationToken stoppingToken)
     {
+        if (!this._automatonSettings.EnableEmailing)
+        {
+            this._logger.LogDebug("Email Send Disabled, skipping mail send");
+            return;
+        }
         string status = "OK";
         if (recordCreated && errMessages.Count > 0)
         {
@@ -586,9 +583,12 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
 
     }
 
+    private string ResolveKey(string key) =>
+        _automatonSettings.FieldNameMapping.TryGetValue(key, out var mapped) ? mapped : key;
+
     private string? GetCountryISO(Dictionary<string, object> fields, string key)
     {
-        if (fields.TryGetValue(key, out var value) && value is not null)
+        if (fields.TryGetValue(ResolveKey(key), out var value) && value is not null)
         {
             if (HeliosSupportLists.COUNTRYNAME2ISO.ContainsKey(value.ToString() ?? ""))
                 return HeliosSupportLists.COUNTRYNAME2ISO[value.ToString() ?? ""];
@@ -598,14 +598,15 @@ Název orgánu, který cizinci doklad v zahraničí vydal:	TabCisZam.Ciz_Doklad_
 
     private string? GetString(Dictionary<string, object> fields, string key)
     {
-        if (fields.TryGetValue(key, out var value) && value is not null)
+        this._logger.LogDebug($"orig key:{key}, translated:{ResolveKey(key)}");
+        if (fields.TryGetValue(ResolveKey(key), out var value) && value is not null)
             return value.ToString();
         return null;
     }
 
     private DateTime? GetDateTime(Dictionary<string, object> fields, string key)
     {
-        if (fields.TryGetValue(key, out var value) && value is DateTime dt)
+        if (fields.TryGetValue(ResolveKey(key), out var value) && value is DateTime dt)
         {
             // SharePoint date-only fields are stored as midnight local time in UTC.
             // Adding 12 hours before taking the date avoids historical DST rule discrepancies.
