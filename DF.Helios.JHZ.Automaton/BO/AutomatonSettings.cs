@@ -1,3 +1,5 @@
+using DF.Helios.Integration.Settings;
+
 namespace DF.Helios.JHZ.Automaton.BO;
 
 /// <summary>
@@ -40,4 +42,9 @@ public class AutomatonSettings
     /// True/False switch to enable email sending
     /// </summary>
     public bool EnableEmailing { get; set; } = false;
+
+    /// <summary>
+    /// True/False if running test mode -> all data to <see cref="HeliosApiSettings.DbName"/>
+    /// </summary>
+    public bool IsTestMode { get; set; } = true;
 }

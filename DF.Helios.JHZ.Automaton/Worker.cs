@@ -176,8 +176,15 @@ public class Worker : BackgroundService
                         throw new Exception("No company value in form - cannot determine db to use");
                     }
 
-                    this._logger.LogInformation($"TEST MODE -> real db will be {dbName}");
-                    dbName = _heliosSettings.DbName;
+                    if (this._automatonSettings.IsTestMode)
+                    {
+                        this._logger.LogInformation($"TEST MODE -> real db will be {dbName}");
+                        dbName = _heliosSettings.DbName;
+                    }
+                    else
+                    {
+                        this._logger.LogInformation($"using db {dbName}");
+                    }
 
                     List<string> errorLog = new List<string>();
 
