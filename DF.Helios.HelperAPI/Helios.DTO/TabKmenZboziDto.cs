@@ -45,7 +45,7 @@ namespace DF.Helios.HelperAPI.Helios.DTO
         public double Hloubka { get; set; }
 
         [JsonPropertyName("TabKmenZbozi.DatZmeny")]
-        public DateTime DatZmeny { get; set; }
+        public DateTime? DatZmeny { get; set; }
 
         [JsonPropertyName("TabKmenZbozi.IdSortiment")]
         public int? IdSortiment { get; set; }
