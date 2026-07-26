@@ -204,5 +204,12 @@ namespace DF.Helios.Integration.Helios.DTO
         {
             get; set;
         }
+
+        [JsonPropertyName("TabCisZam.Cislo")]
+        [HeliosName("TabCisZam.Cislo")]
+        public int PersonalNumber
+        {
+            get; set;
+        }
     }
 }
