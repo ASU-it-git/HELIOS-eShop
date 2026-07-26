@@ -15,6 +15,7 @@ namespace DF.Helios.Integration.Settings
         public required string TokenEndpoint { get; set; }
 
         public required string FileBaseUnc { get; set; }
+        public required string FileBaseNPUnc { get; set; }
 
         public required string ThisApiUser {get;set;} = "eshop";
         public required string ThisApiPassword {get;set;} = "W9t!pA3r#LzQ8u";

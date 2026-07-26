@@ -66,7 +66,18 @@ namespace DF.Helios.HelperAPI.Controllers
         }
 
         /// <summary>
-        /// Test endpoint to list-out all files in invoices shared directory
+        /// Test endpoint to list-out all files in NP shared directory
+        /// </summary>
+        /// <returns>list of filenames in dir</returns>
+        [HttpGet("list-np-dir")]
+        [ProducesResponseType(typeof(List<string>), 200)]
+        public IActionResult ListNPTransferDirectory()
+        {
+            return Ok(Directory.GetFiles(this._settings.FileBaseNPUnc).Select(q => Path.GetFileName(q)).ToList());
+        }
+
+        /// <summary>
+        /// Delete file from invoices shared directory
         /// </summary>
         /// <param name="fileName">filename to delete</param>
         /// <returns>list of filenames in dir</returns>
@@ -74,22 +85,19 @@ namespace DF.Helios.HelperAPI.Controllers
         [ProducesResponseType(200)]
         public IActionResult DeleteFileByName([FromBody] string fileName)
         {
-            if (System.IO.File.Exists(Path.Combine(this._settings.FileBaseUnc, fileName)))
-            {
-                try
-                {
-                    System.IO.File.Delete(Path.Combine(this._settings.FileBaseUnc, fileName));
-                    return Ok();
-                }
-                catch (Exception ex)
-                {
-                    return StatusCode(500, $"Failed to delete file {fileName} - {ex.Message}\n\n{ex}");
-                }
-            }
-            else
-            {
-                return StatusCode(404, $"File {fileName} not found");
-            }
+            return this.DeleteFile(Path.Combine(this._settings.FileBaseUnc, fileName));
+        }
+
+        /// <summary>
+        /// Delete file from NP directory
+        /// </summary>
+        /// <param name="fileName">filename to delete</param>
+        /// <returns>list of filenames in dir</returns>
+        [HttpDelete("delete-np-file")]
+        [ProducesResponseType(200)]
+        public IActionResult DeleteNPFileByName([FromBody] string fileName)
+        {
+            return this.DeleteFile(Path.Combine(this._settings.FileBaseNPUnc, fileName));
         }
 
         /// <summary>
@@ -100,18 +108,25 @@ namespace DF.Helios.HelperAPI.Controllers
         [HttpGet("file/{filename}")]
         [ProducesResponseType(typeof(byte[]), 200)]
         [ProducesResponseType(404)]
-        public IActionResult ListTransferDirectory([FromRoute] string filename)
+        public IActionResult GetFile([FromRoute] string filename)
         {
-            string file2get = Path.Combine(this._settings.FileBaseUnc, filename);
-            if (System.IO.File.Exists(file2get))
-            {
-                return File(System.IO.File.ReadAllBytes(file2get), "application/pdf");
-            }
-            else
-            {
-                return NotFound(filename);
-            }
+            return this.GetFileRaw(Path.Combine(this._settings.FileBaseUnc, filename));
         }
+
+        /// <summary>
+        /// Get NP file by name
+        /// </summary>
+        /// <param name="filename">filename to get</param>
+        /// <returns>binary file data</returns>
+        [HttpGet("npfile/{filename}")]
+        [ProducesResponseType(typeof(byte[]), 200)]
+        [ProducesResponseType(404)]
+        public IActionResult GetNPFile([FromRoute] string filename)
+        {
+            return this.GetFileRaw(Path.Combine(this._settings.FileBaseNPUnc, filename));
+        }
+
+
 
         /// <summary>
         /// Create customer (organization with contact or self-contatct org for non business users) in helios
@@ -318,14 +333,17 @@ namespace DF.Helios.HelperAPI.Controllers
         {
             try
             {
-                var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<UserChange>>($"api/v1/browses/data/{this._settings.DbName}/1?select=TabCisOrg.CenovaUroven,TabCisOrg.IDSOZsleva,TabCisOrg.FormaUhrady,TabCisOrg.CisloOrg&filter=TabCisOrg._WEB=1 and TabCisOrg.DatZmeny>={DateTime.Now.AddDays(-1 * daysCount):yyyy-MM-dd}");
+                var rawdata = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<UserChange>>($"api/v1/browses/data/{this._settings.DbName}/1?select=TabCisOrg.CenovaUroven,TabCisOrg.IDSOZsleva,TabCisOrg.FormaUhrady,TabCisOrg.CisloOrg,TabCisOrg._NPZakazka,TabCisOrg._SouhrnF,TabCisOrg._NP&filter=TabCisOrg._WEB=1 and TabCisOrg.DatZmeny>={DateTime.Now.AddDays(-1 * daysCount):yyyy-MM-dd}");
 
                 return Ok(rawdata.Rows.Select(q => new UserChangeDto()
                 {
                     ID = q.Row.OrgId ?? -1,
                     PriceLevel = q.Row.PriceLevel,
                     DiscountId = q.Row.Discount,
-                    DefaultPayment = q.Row.DefaultPayment
+                    DefaultPayment = q.Row.DefaultPayment,
+                    NPMode = q.Row.NPMode,
+                    NPSummaryFlag = q.Row.NPSummaryFlag,
+                    NPOrder = q.Row.NPOrder
                 }));
             }
             catch (HeliosAuthException hex)
@@ -1009,7 +1027,10 @@ namespace DF.Helios.HelperAPI.Controllers
                     { "TabCisOrg.PopCislo", editedCustomerData.BillingAddress.BuildingNumber },
                     { "TabCisOrg.OrCislo", editedCustomerData.BillingAddress.OrientationNumber },
                     { "TabCisOrg.PSC", editedCustomerData.BillingAddress.ZIP },
-                    { "TabCisOrg.Poznamka", editedCustomerData.Note }
+                    { "TabCisOrg.Poznamka", editedCustomerData.Note },
+                    { "TabCisOrg._NP", editedCustomerData.NPMode },
+                    { "TabCisOrg._NPZakazka", editedCustomerData.NPOrder },
+                    { "TabCisOrg._SouhrnF", editedCustomerData.NPSummaryFlag }
                 };
 
             //first get sysid by ordid
@@ -1180,7 +1201,11 @@ namespace DF.Helios.HelperAPI.Controllers
                 DIC = results.Rows.First().Row.DIC,
                 IC = results.Rows.First().Row.IC,
                 IsFirm = results.Rows.First().Row.LegalForm == 0,
-                Note = results.Rows.First().Row.Note
+                Note = results.Rows.First().Row.Note,
+                NPMode = results.Rows.First().Row.NPMode,
+                NPOrder = results.Rows.First().Row.NPOrder,
+                NPSummaryFlag = results.Rows.First().Row.NPSummaryFlag,
+
             };
             if (results.Rows.First().Row.LegalForm == 0)
             {
@@ -1220,7 +1245,10 @@ namespace DF.Helios.HelperAPI.Controllers
                     { "TabCisOrg.OrCislo", newCustomer.BillingAddress.OrientationNumber },
                     { "TabCisOrg.PSC", newCustomer.BillingAddress.ZIP },
                     { "TabCisOrg.JeOdberatel", true },
-                    { "TabCisOrg.Poznamka", newCustomer.Note }
+                    { "TabCisOrg.Poznamka", newCustomer.Note },
+                    { "TabCisOrg._NP", newCustomer.NPMode },
+                    { "TabCisOrg._NPZakazka", newCustomer.NPOrder },
+                    { "TabCisOrg._SouhrnF", newCustomer.NPSummaryFlag }
                 };
 
             if (parentOrgId != null)
@@ -1326,6 +1354,38 @@ namespace DF.Helios.HelperAPI.Controllers
             }
 
             return data.Row.OrgId!.Value;
+        }
+
+        private IActionResult DeleteFile(string realPath)
+        {
+            if (System.IO.File.Exists(realPath))
+            {
+                try
+                {
+                    System.IO.File.Delete(realPath);
+                    return Ok();
+                }
+                catch (Exception ex)
+                {
+                    return StatusCode(500, $"Failed to delete file {Path.GetFileName(realPath)} - {ex.Message}\n\n{ex}");
+                }
+            }
+            else
+            {
+                return StatusCode(404, $"File {Path.GetFileName(realPath)} not found");
+            }
+        }
+
+        private IActionResult GetFileRaw(string file2get)
+        {
+            if (System.IO.File.Exists(file2get))
+            {
+                return File(System.IO.File.ReadAllBytes(file2get), "application/pdf");
+            }
+            else
+            {
+                return NotFound(Path.GetFileName(file2get));
+            }
         }
     }
 

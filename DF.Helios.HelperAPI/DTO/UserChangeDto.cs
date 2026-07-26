@@ -12,5 +12,11 @@ namespace DF.Helios.HelperAPI.DTO
         public int? DiscountId { get; set; }
 
         public string? DefaultPayment { get; set; }
+
+        public string NPOrder { get; set; }
+
+        public bool NPSummaryFlag { get; set; }
+
+        public bool NPMode { get; set; }
     }
 }

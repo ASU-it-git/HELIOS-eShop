@@ -58,5 +58,14 @@ namespace DF.Helios.HelperAPI.Helios.DTO
 
         [JsonPropertyName("TabCisOrg.Poznamka")]
         public string Note { get; set; }
+
+        [JsonPropertyName("TabCisOrg._NPZakazka")]
+        public string NPOrder { get; set; }
+
+        [JsonPropertyName("TabCisOrg._SouhrnF")]
+        public bool NPSummaryFlag { get; set; }
+
+        [JsonPropertyName("TabCisOrg._NP")]
+        public bool NPMode { get; set; }
     }
 }
