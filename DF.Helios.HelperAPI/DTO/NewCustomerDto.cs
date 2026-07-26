@@ -12,7 +12,7 @@ namespace DF.Helios.HelperAPI.DTO
     {
         public bool IsFirm { get; set; }
         public Address BillingAddress { get; set; }
-       
+
         public string? Phone { get; set; }
         public string? Email { get; set; }
 
@@ -23,7 +23,7 @@ namespace DF.Helios.HelperAPI.DTO
         public string FirstName { get; set; }
         public string LastName { get; set; }
         public string? TitleBefore { get; set; }
-        public string? TitleAfter { get; set; } 
+        public string? TitleAfter { get; set; }
 
         public string Position { get; set; }
         public string Department { get; set; }
@@ -32,7 +32,13 @@ namespace DF.Helios.HelperAPI.DTO
 
         public string Note { get; set; }
 
-        public int? ParentOrganization {get;set;}
-        
+        public int? ParentOrganization { get; set; }
+
+        public string NPOrder { get; set; }
+
+        public bool NPSummaryFlag { get; set; }
+
+        public bool NPMode { get; set; }
+
     }
 }
