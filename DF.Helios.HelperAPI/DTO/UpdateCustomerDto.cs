@@ -27,10 +27,5 @@ namespace DF.Helios.HelperAPI.DTO
 
         public int OrganizationId { get; set; }
 
-        public string NPOrder { get; set; }
-
-        public bool NPSummaryFlag { get; set; }
-
-        public bool NPMode { get; set; }
     }
 }

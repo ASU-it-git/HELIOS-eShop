@@ -1027,10 +1027,7 @@ namespace DF.Helios.HelperAPI.Controllers
                     { "TabCisOrg.PopCislo", editedCustomerData.BillingAddress.BuildingNumber },
                     { "TabCisOrg.OrCislo", editedCustomerData.BillingAddress.OrientationNumber },
                     { "TabCisOrg.PSC", editedCustomerData.BillingAddress.ZIP },
-                    { "TabCisOrg.Poznamka", editedCustomerData.Note },
-                    { "TabCisOrg._NP", editedCustomerData.NPMode },
-                    { "TabCisOrg._NPZakazka", editedCustomerData.NPOrder },
-                    { "TabCisOrg._SouhrnF", editedCustomerData.NPSummaryFlag }
+                    { "TabCisOrg.Poznamka", editedCustomerData.Note }
                 };
 
             //first get sysid by ordid
@@ -1201,10 +1198,7 @@ namespace DF.Helios.HelperAPI.Controllers
                 DIC = results.Rows.First().Row.DIC,
                 IC = results.Rows.First().Row.IC,
                 IsFirm = results.Rows.First().Row.LegalForm == 0,
-                Note = results.Rows.First().Row.Note,
-                NPMode = results.Rows.First().Row.NPMode,
-                NPOrder = results.Rows.First().Row.NPOrder,
-                NPSummaryFlag = results.Rows.First().Row.NPSummaryFlag,
+                Note = results.Rows.First().Row.Note
 
             };
             if (results.Rows.First().Row.LegalForm == 0)
@@ -1245,10 +1239,7 @@ namespace DF.Helios.HelperAPI.Controllers
                     { "TabCisOrg.OrCislo", newCustomer.BillingAddress.OrientationNumber },
                     { "TabCisOrg.PSC", newCustomer.BillingAddress.ZIP },
                     { "TabCisOrg.JeOdberatel", true },
-                    { "TabCisOrg.Poznamka", newCustomer.Note },
-                    { "TabCisOrg._NP", newCustomer.NPMode },
-                    { "TabCisOrg._NPZakazka", newCustomer.NPOrder },
-                    { "TabCisOrg._SouhrnF", newCustomer.NPSummaryFlag }
+                    { "TabCisOrg.Poznamka", newCustomer.Note }
                 };
 
             if (parentOrgId != null)
