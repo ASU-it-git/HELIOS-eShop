@@ -365,6 +365,20 @@ public class Worker : BackgroundService
                     //     newEmployee.Position = "602";
                     // }
 
+
+                    if (isNewRc)
+                    {
+                        // get all employee numbers and find first free
+                        var existingEmployes = await this._heliosService.CallProtectedApiAsync<HeliosListResponseDto<TabCisZam>>($"api/v1/browses/data/{dbName}/86?select=TabCisZam.Cislo");
+                        int counter = this._automatonSettings.InitialEmployeeNumber;
+                        while (existingEmployes.Rows.Select(q => q.Row.PersonalNumber).OrderBy(q => q).Contains(counter))
+                        {
+                            counter++;
+                        }
+
+                        newEmployee.PersonalNumber = counter;
+                    }
+
                     var payload = newEmployee.GetHeliosMappedProperties();
                     var request = new { row = payload };
                     this._logger.LogDebug($"Item {item.Id} -> calling helios - create record on view 86");
@@ -383,8 +397,6 @@ public class Worker : BackgroundService
                     // contacts
                     // email
                     string? rawemail = GetString(fields, "E_x002d_mail_x003a_");
-
-
 
                     if (!string.IsNullOrWhiteSpace(rawemail))
                     {

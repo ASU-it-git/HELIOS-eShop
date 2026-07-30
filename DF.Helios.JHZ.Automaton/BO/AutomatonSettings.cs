@@ -47,4 +47,9 @@ public class AutomatonSettings
     /// True/False if running test mode -> all data to <see cref="HeliosApiSettings.DbName"/>
     /// </summary>
     public bool IsTestMode { get; set; } = true;
+
+    /// <summary>
+    /// Employee number to use as first available
+    /// </summary>
+    public int InitialEmployeeNumber { get; set; } = 1;
 }
